@@ -21,7 +21,7 @@ Features:
 |---|---|
 | [Requirements](requirements/README.md) | v1 approved |
 | [Architecture](architecture/README.md) | 17 entries |
-| [Planning](planning/README.md) | 8 entries |
+| [Planning](planning/README.md) | 11 entries |
 | [Development](development/README.md) | 0 entries |
 | [Testing](testing/README.md) | 0 entries |
 | [Deployment](deployment/README.md) | 0 entries |
