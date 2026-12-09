@@ -2,6 +2,63 @@
 openapi: 3.1.0
 info:
   title: Project-whether
-  version: architecture-v0
+  version: architecture-v1
   description: Designed API from the approved architecture (not extracted from code).
-paths: {}
+paths:
+  /api/forecast:
+    get:
+      summary: 'Return the 5-day daily forecast (day, icon, high, low) and the 24-hour
+        hourly forecast (time, icon, temp) for the given '
+      description: Return the 5-day daily forecast (day, icon, high, low) and the
+        24-hour hourly forecast (time, icon, temp) for the given coordinates.
+      operationId: get_api_forecast
+      parameters: []
+      responses:
+        '200':
+          description: 200 {daily:[{day, icon, high, low}], hourly:[{time, icon, temp}]};
+            400 on bad coords; 502 on provider failure
+  /api/geocode:
+    get:
+      summary: 'Resolve a city name to matching locations (city, region/state, country,
+        lat, lon) via OpenWeatherMap geocoding. Rejects '
+      description: Resolve a city name to matching locations (city, region/state,
+        country, lat, lon) via OpenWeatherMap geocoding. Rejects queries shorter than
+        two non-whitespace characters.
+      operationId: get_api_geocode
+      parameters: []
+      responses:
+        '200':
+          description: 200 [{name, state, country, lat, lon}]; 400 if query too short/empty;
+            200 [] with no-match handling for zero results; 502 on provider failure
+      security:
+      - bearerAuth: []
+  /api/weather:
+    get:
+      summary: Return current conditions (temperature, feels-like, humidity, wind,
+        condition icon code and English description) for the
+      description: Return current conditions (temperature, feels-like, humidity, wind,
+        condition icon code and English description) for the given coordinates. Values
+        are provided in a base unit for client-side conversion.
+      operationId: get_api_weather
+      parameters: []
+      responses:
+        '200':
+          description: 200 {city, temp, feels_like, humidity, wind, icon, description};
+            400 on bad coords; 502 on provider failure
+  /health:
+    get:
+      summary: Liveness/readiness check that also reports whether the provider API
+        key is configured, so a missing key surfaces as a co
+      description: Liveness/readiness check that also reports whether the provider
+        API key is configured, so a missing key surfaces as a controlled configuration
+        error.
+      operationId: get_health
+      parameters: []
+      responses:
+        '200':
+          description: 200 {status, provider_key_configured}; 503 if key missing
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
