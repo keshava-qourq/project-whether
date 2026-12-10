@@ -524,7 +524,8 @@ describe("Weather screen", () => {
 
     render(<Screen />);
     await searchFor("Lisbon");
-    const result = await screen.findByText("Lisbon");
+    const results = await screen.findAllByText("Lisbon");
+    const result = results[results.length - 1];
     await act(async () => {
       fireEvent.click(result);
     });
@@ -535,5 +536,86 @@ describe("Weather screen", () => {
 
     const stored = JSON.parse(window.localStorage.getItem("weather-app:favorites") ?? "[]");
     expect(stored).toHaveLength(1);
+  });
+
+  it("[AC-019] lists saved favorites and loads weather for the one selected", async () => {
+    window.localStorage.setItem(
+      "weather-app:favorites",
+      JSON.stringify([
+        { city: "Lisbon", region: "Lisboa", country: "Portugal", lat: 38.7, lon: -9.1 },
+      ]),
+    );
+    mockApi();
+
+    render(<Screen />);
+
+    const favoritesList = await screen.findByTestId("favorites-list");
+    expect(favoritesList).toHaveTextContent("Lisbon");
+    expect(favoritesList).toHaveTextContent("Lisboa, Portugal");
+
+    const selectButton = screen.getByTestId("favorite-select-Lisbon-Lisboa-Portugal-38.7--9.1");
+    await act(async () => {
+      fireEvent.click(selectButton);
+    });
+
+    expect(
+      await screen.findByText("Current weather for Lisbon, Lisboa, Portugal"),
+    ).toBeInTheDocument();
+    await waitFor(() =>
+      expect(api.GET).toHaveBeenCalledWith("/api/weather", {
+        params: { query: { lat: 38.7, lon: -9.1 } },
+      }),
+    );
+  });
+
+  it("[AC-020] removes a favorite from the list and from browser-local storage", async () => {
+    window.localStorage.setItem(
+      "weather-app:favorites",
+      JSON.stringify([
+        { city: "Lisbon", region: "Lisboa", country: "Portugal", lat: 38.7, lon: -9.1 },
+      ]),
+    );
+    mockApi();
+
+    render(<Screen />);
+    await screen.findByTestId("favorites-list");
+
+    const removeButton = screen.getByTestId("favorite-remove-Lisbon-Lisboa-Portugal-38.7--9.1");
+    await act(async () => {
+      fireEvent.click(removeButton);
+    });
+
+    expect(screen.queryByTestId("favorites-list")).not.toBeInTheDocument();
+    expect(await screen.findByTestId("favorites-empty")).toBeInTheDocument();
+
+    const stored = JSON.parse(window.localStorage.getItem("weather-app:favorites") ?? "[]");
+    expect(stored).toHaveLength(0);
+  });
+
+  it("[AC-021] restores the favorites list from browser-local storage when the app loads", async () => {
+    window.localStorage.setItem(
+      "weather-app:favorites",
+      JSON.stringify([
+        { city: "Lisbon", region: "Lisboa", country: "Portugal", lat: 38.7, lon: -9.1 },
+        { city: "Porto", region: null, country: "Portugal", lat: 41.1, lon: -8.6 },
+      ]),
+    );
+
+    render(<Screen />);
+
+    const favoritesList = await screen.findByTestId("favorites-list");
+    expect(favoritesList).toHaveTextContent("Lisbon");
+    expect(favoritesList).toHaveTextContent("Porto");
+  });
+
+  it("[AC-022] shows an empty-state message explaining how to add favorites when there are none saved", async () => {
+    render(<Screen />);
+
+    expect(await screen.findByTestId("favorites-empty")).toBeInTheDocument();
+    expect(screen.getByText("No favorites yet")).toBeInTheDocument();
+    expect(
+      screen.getByText('Search for a city and select "Save to favorites" to add it here.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByTestId("favorites-list")).not.toBeInTheDocument();
   });
 });

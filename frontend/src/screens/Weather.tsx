@@ -1,7 +1,13 @@
 import * as React from "react";
 
 import { api } from "@/api/client";
-import { addFavorite, isFavorite } from "@/lib/favorites";
+import {
+  addFavorite,
+  isFavorite,
+  loadFavorites,
+  removeFavorite,
+  type FavoriteCity,
+} from "@/lib/favorites";
 import { formatTemp, formatWind, initialUnit, saveUnit, type Unit } from "@/lib/temperature";
 import {
   Button,
@@ -10,6 +16,7 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
+  Empty,
   Input,
   Label,
 } from "@/lib/ui";
@@ -32,6 +39,10 @@ type SearchState =
 
 function locationKey(location: Location, index: number): string {
   return `${location.city}-${location.region ?? ""}-${location.country}-${index}`;
+}
+
+function favoriteItemKey(location: FavoriteCity): string {
+  return `${location.city}-${location.region ?? ""}-${location.country}-${location.lat}-${location.lon}`;
 }
 
 type CurrentWeather = {
@@ -78,6 +89,8 @@ export default function Screen() {
   const [weather, setWeather] = React.useState<WeatherState>({ mode: "idle" });
   const [forecast, setForecast] = React.useState<ForecastState>({ mode: "idle" });
   const [favorited, setFavorited] = React.useState(false);
+  // AC-021: restore the favorites list from browser-local storage when the app loads.
+  const [favorites, setFavorites] = React.useState<FavoriteCity[]>(() => loadFavorites());
 
   const loadWeather = React.useCallback(async (location: Location) => {
     setWeather({ mode: "loading" });
@@ -165,13 +178,73 @@ export default function Screen() {
   // AC-018: saving an already-favorited city does not create a duplicate entry.
   const saveFavorite = () => {
     if (!selected) return;
-    addFavorite(selected);
+    setFavorites(addFavorite(selected));
     setFavorited(true);
+  };
+
+  // AC-019: select a saved favorite to load its current weather and forecasts.
+  const selectFavorite = (location: FavoriteCity) => {
+    choose(location);
+  };
+
+  // AC-020: remove a city from favorites and from browser-local storage.
+  const removeFavoriteCity = (location: FavoriteCity) => {
+    setFavorites(removeFavorite(location));
+    if (selected && favoriteItemKey(selected) === favoriteItemKey(location)) {
+      setFavorited(false);
+    }
   };
 
   return (
     <div className="mx-auto max-w-xl p-6">
       <Card>
+        <CardHeader>
+          <CardTitle>Favorites</CardTitle>
+          <CardDescription>Select a saved city to load its weather, or remove it.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {favorites.length === 0 ? (
+            <div data-testid="favorites-empty">
+              <Empty
+                title="No favorites yet"
+                description='Search for a city and select "Save to favorites" to add it here.'
+              />
+            </div>
+          ) : (
+            <ul className="divide-y divide-slate-100" data-testid="favorites-list">
+              {favorites.map((favorite) => {
+                const key = favoriteItemKey(favorite);
+                return (
+                  <li key={key} className="flex items-center justify-between gap-2 py-2">
+                    <button
+                      type="button"
+                      data-testid={`favorite-select-${key}`}
+                      onClick={() => selectFavorite(favorite)}
+                      className="flex-1 text-left hover:bg-slate-50"
+                    >
+                      <span className="text-sm font-medium text-slate-900">{favorite.city}</span>
+                      <span className="ml-2 text-xs text-slate-500">
+                        {[favorite.region, favorite.country].filter(Boolean).join(", ")}
+                      </span>
+                    </button>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      data-testid={`favorite-remove-${key}`}
+                      onClick={() => removeFavoriteCity(favorite)}
+                    >
+                      Remove
+                    </Button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card className="mt-6">
         <CardHeader>
           <CardTitle>Weather</CardTitle>
           <CardDescription>Search for a city to see its current weather.</CardDescription>

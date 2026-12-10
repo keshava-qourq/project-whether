@@ -56,3 +56,12 @@ export function addFavorite(location: FavoriteCity): FavoriteCity[] {
   saveFavorites(next);
   return next;
 }
+
+// AC-020: remove a city from the favorites list and from browser-local storage.
+export function removeFavorite(location: FavoriteCity): FavoriteCity[] {
+  const favorites = loadFavorites();
+  const key = favoriteKey(location);
+  const next = favorites.filter((favorite) => favoriteKey(favorite) !== key);
+  saveFavorites(next);
+  return next;
+}
