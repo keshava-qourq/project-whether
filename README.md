@@ -29,9 +29,17 @@ npm run format     # Prettier
 
 ```bash
 cd backend
+cp ../.env.example .env   # set OPENWEATHERMAP_API_KEY to a real key for /api/geocode
 pip install -r requirements.txt
 uvicorn app.main:app --reload
 pytest            # on PostgreSQL: see TESTING.md
 ruff check .
 ruff format .
 ```
+
+### Geocode search (GET /api/geocode)
+
+Resolves a typed city name (at least two non-whitespace characters) to a list of
+matching locations via OpenWeatherMap's geocoding service. Set
+`OPENWEATHERMAP_API_KEY` (see `.env.example`) for this endpoint to reach the
+provider.
