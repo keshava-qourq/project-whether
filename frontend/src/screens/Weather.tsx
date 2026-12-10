@@ -221,7 +221,7 @@ export default function Screen() {
   };
 
   return (
-    <div className="mx-auto max-w-xl p-6">
+    <div className="mx-auto w-full max-w-xl p-4 sm:p-6 lg:max-w-4xl">
       <Card>
         <CardHeader>
           <CardTitle>Favorites</CardTitle>
@@ -245,19 +245,22 @@ export default function Screen() {
                       type="button"
                       data-testid={`favorite-select-${key}`}
                       onClick={() => selectFavorite(favorite)}
-                      className="flex-1 text-left hover:bg-slate-50"
+                      className="min-h-11 min-w-0 flex-1 text-left hover:bg-slate-50"
                     >
-                      <span className="text-sm font-medium text-slate-900">{favorite.city}</span>
-                      <span className="ml-2 text-xs text-slate-500">
+                      <span className="block truncate text-sm font-medium text-slate-900">
+                        {favorite.city}
+                      </span>
+                      <span className="block truncate text-xs text-slate-500">
                         {[favorite.region, favorite.country].filter(Boolean).join(", ")}
                       </span>
                     </button>
                     <Button
                       type="button"
                       variant="secondary"
-                      size="sm"
+                      size="md"
                       data-testid={`favorite-remove-${key}`}
                       onClick={() => removeFavoriteCity(favorite)}
+                      className="shrink-0"
                     >
                       Remove
                     </Button>
@@ -275,7 +278,7 @@ export default function Screen() {
           <CardDescription>Search for a city to see its current weather.</CardDescription>
         </CardHeader>
         <CardContent>
-          <form onSubmit={submit} className="flex items-end gap-2">
+          <form onSubmit={submit} className="flex flex-col gap-2 sm:flex-row sm:items-end">
             <div className="flex-1">
               <Label htmlFor="city-query">City name</Label>
               <Input
@@ -283,9 +286,12 @@ export default function Screen() {
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
                 placeholder="e.g. Rotterdam"
+                className="min-h-11"
               />
             </div>
-            <Button type="submit">Search</Button>
+            <Button type="submit" className="min-h-11 w-full sm:w-auto">
+              Search
+            </Button>
           </form>
 
           {search.mode === "prompt" && (
@@ -307,10 +313,12 @@ export default function Screen() {
                   <button
                     type="button"
                     onClick={() => choose(location)}
-                    className="flex w-full flex-col items-start gap-0.5 py-2 text-left hover:bg-slate-50"
+                    className="flex min-h-11 w-full flex-col items-start justify-center gap-0.5 py-2 text-left hover:bg-slate-50"
                   >
-                    <span className="text-sm font-medium text-slate-900">{location.city}</span>
-                    <span className="text-xs text-slate-500">
+                    <span className="truncate text-sm font-medium text-slate-900">
+                      {location.city}
+                    </span>
+                    <span className="truncate text-xs text-slate-500">
                       {[location.region, location.country].filter(Boolean).join(", ")}
                     </span>
                   </button>
@@ -333,33 +341,36 @@ export default function Screen() {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="mb-4 flex items-center gap-2">
+            <div className="mb-4 flex flex-wrap items-center gap-2">
               <Button
                 type="button"
                 data-testid="favorite-btn"
                 variant={favorited ? "secondary" : "primary"}
-                size="sm"
+                size="md"
                 disabled={favorited}
                 onClick={saveFavorite}
+                className="min-h-11"
               >
                 {favorited ? "Saved to favorites" : "Save to favorites"}
               </Button>
             </div>
-            <div className="mb-4 flex items-center gap-2">
+            <div className="mb-4 flex flex-wrap items-center gap-2">
               <span className="text-xs font-medium text-slate-500">Units</span>
               <Button
                 type="button"
                 variant={unit === "C" ? "primary" : "secondary"}
-                size="sm"
+                size="md"
                 onClick={() => chooseUnit("C")}
+                className="min-h-11"
               >
                 °C
               </Button>
               <Button
                 type="button"
                 variant={unit === "F" ? "primary" : "secondary"}
-                size="sm"
+                size="md"
                 onClick={() => chooseUnit("F")}
+                className="min-h-11"
               >
                 °F
               </Button>
@@ -374,21 +385,25 @@ export default function Screen() {
                 <p className="text-sm text-red-600">
                   We could not load the current weather. Please try again.
                 </p>
-                <Button type="button" onClick={() => void loadWeather(selected)}>
+                <Button
+                  type="button"
+                  onClick={() => void loadWeather(selected)}
+                  className="min-h-11"
+                >
                   Retry
                 </Button>
               </div>
             )}
 
             {weather.mode === "success" && (
-              <div className="flex items-start gap-4">
+              <div className="flex flex-col items-start gap-4 sm:flex-row">
                 <img
                   src={`https://openweathermap.org/img/wn/${weather.data.conditionIcon}@2x.png`}
                   alt={weather.data.conditionDescription}
                   width={48}
                   height={48}
                 />
-                <dl className="grid grid-cols-2 gap-x-6 gap-y-1 text-sm">
+                <dl className="grid grid-cols-2 gap-x-6 gap-y-1 text-sm sm:gap-x-10">
                   <dt className="text-slate-500">City</dt>
                   <dd className="font-medium text-slate-900">{weather.data.city}</dd>
                   <dt className="text-slate-500">Temperature</dt>
@@ -433,18 +448,22 @@ export default function Screen() {
                 <p className="text-sm text-red-600">
                   We could not load the forecast. Please try again.
                 </p>
-                <Button type="button" onClick={() => void loadForecast(selected)}>
+                <Button
+                  type="button"
+                  onClick={() => void loadForecast(selected)}
+                  className="min-h-11"
+                >
                   Retry
                 </Button>
               </div>
             )}
 
             {forecast.mode === "success" && (
-              <ul className="grid grid-cols-5 gap-2">
+              <ul className="grid grid-cols-3 gap-2 sm:grid-cols-5">
                 {forecast.days.map((day, index) => (
                   <li
                     key={`${day.day}-${index}`}
-                    className="flex flex-col items-center gap-1 rounded-md border border-slate-100 p-2 text-center"
+                    className="flex min-h-11 flex-col items-center gap-1 rounded-md border border-slate-100 p-2 text-center"
                   >
                     <span className="text-xs font-medium text-slate-500">{day.day}</span>
                     <img
@@ -480,7 +499,11 @@ export default function Screen() {
                 <p className="text-sm text-red-600">
                   We could not load the hourly forecast. Please try again.
                 </p>
-                <Button type="button" onClick={() => void loadForecast(selected)}>
+                <Button
+                  type="button"
+                  onClick={() => void loadForecast(selected)}
+                  className="min-h-11"
+                >
                   Retry
                 </Button>
               </div>

@@ -16,6 +16,25 @@
   --brand-bg: #f4f7fb;
 }
 
+html {
+  box-sizing: border-box;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: inherit;
+}
+
+html,
+body {
+  /* NFR-006: the page itself never scrolls horizontally on mobile, even if a
+     screen contains an intentionally horizontally-scrollable row (e.g. the
+     24-hour forecast strip), which scrolls within its own container. */
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
 body {
   background: var(--brand-background);
   color: var(--brand-fg);
