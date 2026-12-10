@@ -6,11 +6,10 @@ turns provider failures into WeatherProviderError (AC-028, NFR-004) rather
 than letting a provider exception, its URL or the API key reach a response.
 """
 
-import os
-
 import httpx
 
 from app.schemas import ForecastDay, ForecastHour, ForecastResponse, WeatherResponse
+from app.services import resolve_api_key
 from app.weather.cache import TTLCache
 from app.weather.exceptions import WeatherConfigError, WeatherProviderError
 
@@ -26,13 +25,13 @@ _forecast_cache: TTLCache[ForecastResponse] = TTLCache()
 
 def is_api_key_configured() -> bool:
     """Whether the provider API key is set, for GET /health (AC-029)."""
-    return bool(os.getenv("OPENWEATHERMAP_API_KEY"))
+    return bool(resolve_api_key())
 
 
 def _require_api_key() -> str:
-    api_key = os.getenv("OPENWEATHERMAP_API_KEY", "")
+    api_key = resolve_api_key()
     if not api_key:
-        raise WeatherConfigError("OPENWEATHERMAP_API_KEY is not configured.")
+        raise WeatherConfigError("The weather provider API key is not configured.")
     return api_key
 
 

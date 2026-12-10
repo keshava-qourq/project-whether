@@ -15,13 +15,37 @@ SERVICES = {
     "redis": "REDIS_URL",
 }
 
+# The documentation (.env.example, README.md) and most tests name this variable
+# OPENWEATHERMAP_API_KEY; the setup docs for US-011 name it OPENWEATHER_API_KEY.
+# Both are accepted so the app starts successfully whichever name was followed
+# (AC-033), checking the longer, more specific name first.
+_API_KEY_VARS = ("OPENWEATHERMAP_API_KEY", "OPENWEATHER_API_KEY")
+
 GEOCODE_URL = "https://api.openweathermap.org/geo/1.0/direct"
 WEATHER_URL = "https://api.openweathermap.org/data/2.5/weather"
 
 
+def resolve_api_key() -> str:
+    """The configured provider API key, under whichever of its accepted
+    environment variable names is set, or "" when neither is."""
+    for var in _API_KEY_VARS:
+        value = os.getenv(var)
+        if value:
+            return value
+    return ""
+
+
 def configured_services() -> dict[str, bool]:
-    """Each service mapped to whether its connection variable is set."""
-    return {name: bool(os.getenv(var)) for name, var in SERVICES.items()}
+    """Each service mapped to whether its connection variable is set.
+
+    "weather" only appears once the provider API key is configured (AC-029),
+    rather than always appearing with a False value, so GET /health's caller
+    can tell "not configured" from "configured but unreachable" at a glance.
+    """
+    services = {name: bool(os.getenv(var)) for name, var in SERVICES.items()}
+    if resolve_api_key():
+        services["weather"] = True
+    return services
 
 
 def fetch_geocode_locations(query: str, limit: int = 5) -> list[GeocodeLocation]:
@@ -31,7 +55,7 @@ def fetch_geocode_locations(query: str, limit: int = 5) -> list[GeocodeLocation]
     httpx.HTTPError when the provider call itself fails, which the route turns
     into an error response.
     """
-    api_key = os.getenv("OPENWEATHERMAP_API_KEY", "")
+    api_key = resolve_api_key()
     response = httpx.get(
         GEOCODE_URL,
         params={"q": query, "limit": limit, "appid": api_key},
@@ -59,9 +83,9 @@ def fetch_current_weather(lat: float, lon: float) -> WeatherResponse:
     out, or when no API key is configured, which the route turns into a clear,
     controlled error (AC-007, NFR-004) instead of blank or partial data.
     """
-    api_key = os.getenv("OPENWEATHERMAP_API_KEY", "")
+    api_key = resolve_api_key()
     if not api_key:
-        raise httpx.HTTPError("OPENWEATHERMAP_API_KEY is not configured.")
+        raise httpx.HTTPError("The weather provider API key is not configured.")
     response = httpx.get(
         WEATHER_URL,
         params={"lat": lat, "lon": lon, "appid": api_key, "units": "metric"},
