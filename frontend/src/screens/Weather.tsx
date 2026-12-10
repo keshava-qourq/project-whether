@@ -50,6 +50,19 @@ type WeatherState =
   | { mode: "error" }
   | { mode: "success"; data: CurrentWeather };
 
+type ForecastDay = {
+  day: string;
+  icon: string;
+  high: number;
+  low: number;
+};
+
+type ForecastState =
+  | { mode: "idle" }
+  | { mode: "loading" }
+  | { mode: "error" }
+  | { mode: "success"; days: ForecastDay[] };
+
 function toFahrenheit(celsius: number): number {
   return celsius * 1.8 + 32;
 }
@@ -70,6 +83,7 @@ export default function Screen() {
   const [selected, setSelected] = React.useState<Location | null>(null);
   const [unit, setUnit] = React.useState<Unit>("C");
   const [weather, setWeather] = React.useState<WeatherState>({ mode: "idle" });
+  const [forecast, setForecast] = React.useState<ForecastState>({ mode: "idle" });
 
   const loadWeather = React.useCallback(async (location: Location) => {
     setWeather({ mode: "loading" });
@@ -91,6 +105,26 @@ export default function Screen() {
         conditionIcon: data.conditionIcon,
         conditionDescription: data.conditionDescription,
       },
+    });
+  }, []);
+
+  const loadForecast = React.useCallback(async (location: Location) => {
+    setForecast({ mode: "loading" });
+    const { data, error } = await api.GET("/api/forecast", {
+      params: { query: { lat: location.lat, lon: location.lon } },
+    });
+    if (error || !data || !("daily" in data)) {
+      setForecast({ mode: "error" });
+      return;
+    }
+    setForecast({
+      mode: "success",
+      days: data.daily.map((day) => ({
+        day: day.day,
+        icon: day.icon,
+        high: day.high,
+        low: day.low,
+      })),
     });
   }, []);
 
@@ -119,6 +153,7 @@ export default function Screen() {
     setSelected(location);
     setSearch({ mode: "idle" });
     void loadWeather(location);
+    void loadForecast(location);
   };
 
   return (
@@ -255,6 +290,53 @@ export default function Screen() {
                   </dd>
                 </dl>
               </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
+
+      {selected && (
+        <Card className="mt-6">
+          <CardHeader>
+            <CardTitle>5-day forecast</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {forecast.mode === "loading" && (
+              <p className="text-sm text-slate-500">Loading forecast…</p>
+            )}
+
+            {forecast.mode === "error" && (
+              <div className="flex flex-col items-start gap-2">
+                <p className="text-sm text-red-600">
+                  We could not load the forecast. Please try again.
+                </p>
+                <Button type="button" onClick={() => void loadForecast(selected)}>
+                  Retry
+                </Button>
+              </div>
+            )}
+
+            {forecast.mode === "success" && (
+              <ul className="grid grid-cols-5 gap-2">
+                {forecast.days.map((day, index) => (
+                  <li
+                    key={`${day.day}-${index}`}
+                    className="flex flex-col items-center gap-1 rounded-md border border-slate-100 p-2 text-center"
+                  >
+                    <span className="text-xs font-medium text-slate-500">{day.day}</span>
+                    <img
+                      src={`https://openweathermap.org/img/wn/${day.icon}@2x.png`}
+                      alt={day.day}
+                      width={32}
+                      height={32}
+                    />
+                    <span className="text-sm font-medium text-slate-900">
+                      {formatTemp(day.high, unit)}
+                    </span>
+                    <span className="text-xs text-slate-500">{formatTemp(day.low, unit)}</span>
+                  </li>
+                ))}
+              </ul>
             )}
           </CardContent>
         </Card>

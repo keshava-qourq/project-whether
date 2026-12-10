@@ -29,10 +29,23 @@ const lisbonWeather = {
   conditionDescription: "Partly cloudy",
 };
 
+const lisbonForecast = {
+  daily: [
+    { day: "Mon", icon: "01d", high: 20, low: 10 },
+    { day: "Tue", icon: "02d", high: 21, low: 11 },
+    { day: "Wed", icon: "03d", high: 19, low: 9 },
+    { day: "Thu", icon: "04d", high: 18, low: 8 },
+    { day: "Fri", icon: "10d", high: 17, low: 7 },
+  ],
+  hourly: [],
+};
+
 function mockApi({
   weatherImpl,
+  forecastImpl,
 }: {
   weatherImpl?: () => Promise<{ data?: unknown; error?: unknown }>;
+  forecastImpl?: () => Promise<{ data?: unknown; error?: unknown }>;
 } = {}) {
   return vi.spyOn(api, "GET").mockImplementation(async (path: string) => {
     if (path === "/api/geocode") {
@@ -49,6 +62,17 @@ function mockApi({
       }
       return {
         data: lisbonWeather,
+        error: undefined,
+        response: new Response(),
+      } as never;
+    }
+    if (path === "/api/forecast") {
+      if (forecastImpl) {
+        const result = await forecastImpl();
+        return { ...result, response: new Response() } as never;
+      }
+      return {
+        data: lisbonForecast,
         error: undefined,
         response: new Response(),
       } as never;
@@ -195,6 +219,83 @@ describe("Weather screen", () => {
 
     expect(getSpy.mock.calls.length).toBeGreaterThan(callsBeforeRetry);
     expect(getSpy).toHaveBeenLastCalledWith("/api/weather", {
+      params: { query: { lat: 38.7, lon: -9.1 } },
+    });
+  });
+
+  it("[AC-008] shows five upcoming days with day, icon and high/low temperature in the active unit", async () => {
+    mockApi();
+
+    render(<Screen />);
+    await searchFor("Lisbon");
+    const result = await screen.findByText("Lisbon");
+    await act(async () => {
+      fireEvent.click(result);
+    });
+
+    await waitFor(() =>
+      expect(api.GET).toHaveBeenCalledWith("/api/forecast", {
+        params: { query: { lat: 38.7, lon: -9.1 } },
+      }),
+    );
+
+    expect(await screen.findByText("Mon")).toBeInTheDocument();
+    expect(screen.getByText("Tue")).toBeInTheDocument();
+    expect(screen.getByText("Wed")).toBeInTheDocument();
+    expect(screen.getByText("Thu")).toBeInTheDocument();
+    expect(screen.getByText("Fri")).toBeInTheDocument();
+    expect(screen.getByText("20°C")).toBeInTheDocument();
+    expect(screen.getByText("10°C")).toBeInTheDocument();
+    const icon = screen.getAllByAltText("Mon")[0] as HTMLImageElement;
+    expect(icon.src).toContain("01d");
+  });
+
+  it("[AC-009] updates all forecast temperatures when the unit toggle changes", async () => {
+    mockApi();
+
+    render(<Screen />);
+    await searchFor("Lisbon");
+    const result = await screen.findByText("Lisbon");
+    await act(async () => {
+      fireEvent.click(result);
+    });
+
+    expect(await screen.findByText("20°C")).toBeInTheDocument();
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "°F" }));
+    });
+
+    expect(screen.getByText("68°F")).toBeInTheDocument();
+    expect(screen.getByText("50°F")).toBeInTheDocument();
+    expect(screen.queryByText("20°C")).not.toBeInTheDocument();
+  });
+
+  it("[AC-010] shows a retryable error for the forecast area when it cannot be retrieved", async () => {
+    const getSpy = mockApi({
+      forecastImpl: async () => ({ data: undefined, error: { detail: "upstream failure" } }),
+    });
+
+    render(<Screen />);
+    await searchFor("Lisbon");
+    const result = await screen.findByText("Lisbon");
+    await act(async () => {
+      fireEvent.click(result);
+    });
+
+    expect(
+      await screen.findByText("We could not load the forecast. Please try again."),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Mon")).not.toBeInTheDocument();
+
+    const callsBeforeRetry = getSpy.mock.calls.length;
+    const retryButtons = screen.getAllByRole("button", { name: "Retry" });
+    await act(async () => {
+      fireEvent.click(retryButtons[retryButtons.length - 1]);
+    });
+
+    expect(getSpy.mock.calls.length).toBeGreaterThan(callsBeforeRetry);
+    expect(getSpy).toHaveBeenLastCalledWith("/api/forecast", {
       params: { query: { lat: 38.7, lon: -9.1 } },
     });
   });
