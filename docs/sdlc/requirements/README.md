@@ -5,125 +5,131 @@
 <!-- sdlc:auto:start narrative -->
 ## Summary
 
-### REQ-STACK · approved · source: requirements:technology stack
+### REQ-STACK-001 · approved · source: requirements:technology-stack
 
-Product owner approved a fixed technology stack: FastAPI backend, AWS hosting, PostgreSQL database (reserved for future use), React frontend.
+Product owner approved an exact technology stack: React 19 frontend, FastAPI 0.115 backend, PostgreSQL 16 (reserved), hosted on AWS.
 
-Backend: FastAPI 0.115 -- thin server to hold the weather provider API key server-side, proxy city-search/forecast requests, and enable caching. Cloud: AWS -- hosts the responsive app and FastAPI proxy, offers managed Redis and managed PostgreSQL, pay-for-use pricing suits unpredictable free-app traffic. Database: PostgreSQL 16 -- not used for app data today (favorites and unit preference live in the browser); included as the default place to add accounts/sync/analytics later without re-architecting; will sit mostly idle until then. Frontend: React 19 -- drives the single-screen, no-reload UI (search, unit toggle, favorites), is responsive, and reads localStorage/geolocation directly. Designers were told to design against exactly this stack, no substitutions.
+- Backend: FastAPI 0.115 - thin server whose sole real purpose is keeping the OpenWeatherMap API key out of the browser; proxies city-search/forecast requests and enables caching to reduce paid-provider calls. Lightweight, quick to stand up.
+- Cloud: AWS - hosts the responsive app and the small FastAPI proxy, scales cheaply, offers managed Redis and managed PostgreSQL, pay-for-use pricing suits unpredictable free-app traffic.
+- Database: PostgreSQL 16 - stores nothing server-side today (favorites/unit live in-browser by design); included as the default so optional accounts, cross-device sync or analytics can be added later without re-architecting. Sits mostly idle at MVP.
+- Frontend: React 19 - single screen that updates instantly on search/unit toggle/favorite open with no reloads; reads localStorage and geolocation directly for favorites and unit preference; fully responsive.
 
-### REQ-SERVICES · approved · source: requirements:services
+### REQ-SERVICES-001 · approved · source: requirements:services
 
-Two external runtime services were approved: OpenWeatherMap for all weather/geocoding data, and Redis for short-term response caching.
+Two external runtime services approved: OpenWeatherMap for all weather/geocoding data, and Redis for short-lived response caching.
 
-Weather api: OpenWeatherMap (custom, env OPENWEATHER_API_KEY) -- single provider for current conditions, 5-day forecast, 24-hour forecast, and city-search/geocoding. Cache: Redis (container redis:7-alpine) -- caches each city's forecast briefly so repeat searches for popular cities share one provider call, keeping usage within free/rate limits and returning results instantly. Required API keys/env vars: OPENWEATHER_API_KEY, REDIS_URL.
+- Weather api: OpenWeatherMap (custom, env OPENWEATHER_API_KEY) - single provider and single API key covering current conditions, 5-day and 24-hour forecasts, and city-search geocoding.
+- Cache: Redis (container redis:7-alpine) - caches each city's forecast for a few minutes so popular-city searches share one provider call, staying within provider rate/free limits and returning results instantly.
+API keys needed: OPENWEATHER_API_KEY, REDIS_URL.
 
-**Related:** REQ-FEAT-BACKEND
+### REQ-SCOPE-001 · approved · source: requirements:scope
 
-### REQ-SCOPE · approved · source: requirements:scope
+Lightweight delivery scope (requirements v1) covering city search, current weather, forecasts, unit toggle, favorites, backend proxy endpoints, geolocation, responsive layout and basic docs. No out-of-scope list was provided in the input.
 
-Delivery scope is lightweight, requirements version 1, approved. In-scope capabilities cover search, weather display, forecasts, unit toggle, favorites, geolocation, responsive layout, and basic docs.
+Capabilities in scope: city search with current weather details; 5-day forecast view; 24-hour hourly forecast view; Celsius/Fahrenheit toggle; save and re-open favorite cities; browser-local storage of favorites and unit; backend weather and geocoding endpoints; browser geolocation for local weather on load; responsive mobile and desktop layout; basic setup and usage documentation; OpenWeatherMap for weather, forecast and geocoding; browser storage for favorites/unit preference; browser geolocation prompt; browser-locale default units; English descriptions.
 
-In scope: City search with current weather details; 5-day forecast view; 24-hour hourly forecast view; Celsius/Fahrenheit toggle; save and re-open favorite cities; browser-local storage of favorites and unit; backend weather and geocoding endpoints; browser geolocation for local weather on load; responsive mobile and desktop layout; basic setup and usage documentation; OpenWeatherMap for weather/forecast/geocoding; browser storage for favorites and unit preference; browser geolocation prompt; browser-locale default units; English descriptions. No out-of-scope items were provided in the input.
+### REQ-FEAT-001 · approved · source: requirements:functional-city-search-weather
 
-### REQ-FEAT-CITYSEARCH · approved · source: requirements:feature:City search & weather
+Visitors can search for a city by name and view its current weather conditions in the active temperature unit.
 
-Covers searching for a city by name and viewing its current weather conditions.
+Search for a city by name: typing >=2 characters queries the provider and returns a list of matches each disambiguated by city/region-state/country; selecting one loads its weather. Empty/whitespace search prompts for input without calling the provider; a name with no matches shows a 'no matching city found' message rather than stale weather.
+View current weather for a city: shows city name, temperature, feels-like, humidity, wind and a condition icon with text description, with temperature and feels-like in the active unit.
 
-Search for a city by name: visitor types a city name of at least two characters and sees matching places (city, region/state, country) to disambiguate; selecting a result loads that city's weather; empty/whitespace search prompts for input without calling the provider; a name with no matches shows a 'no matching city found' message rather than stale weather. View current weather for a city: shows city name, temperature, feels-like temperature, humidity, wind and a condition icon with text description, with temperature and feels-like in the active unit.
+### REQ-FEAT-002 · approved · source: requirements:functional-forecasts
 
-### REQ-FEAT-FORECASTS · approved · source: requirements:feature:Forecasts
+Visitors can view a 5-day daily forecast and a 24-hour hourly forecast for the current city, both unit-aware.
 
-Covers the 5-day daily forecast and the 24-hour hourly forecast for the current city.
+5-day forecast: displays five days, each with day, condition icon, high and low temperature in the active unit; all values update on unit switch.
+24-hour hourly forecast: hour-by-hour for the next 24 hours showing time, icon and temperature in the active unit; user can scroll/page through all 24 hours without losing other content; values update on unit switch.
 
-5-day forecast: five upcoming days, each with day, condition icon, high/low temperature in the active unit; all forecast temperatures update on unit switch. 24-hour hourly forecast: hour-by-hour for the next 24 hours, each with time, condition icon and temperature in the active unit; user can scroll/page through all 24 hours without losing other content; temperatures update on unit switch.
+### REQ-FEAT-003 · approved · source: requirements:functional-temperature-units
 
-### REQ-FEAT-UNITS · approved · source: requirements:feature:Temperature units
+A single control switches all displayed temperatures between Celsius and Fahrenheit, with locale-based default and persistence.
 
-A single control switches all displayed temperatures between Celsius and Fahrenheit, with a locale-based default and persistence.
+Switching the unit immediately updates current, feels-like, 5-day and 24-hour temperatures. First-visit default follows browser locale (Fahrenheit for US, Celsius otherwise); chosen unit is restored on reload/revisit.
 
-Switching the control updates every temperature on screen (current, feels-like, 5-day, 24-hour) immediately. On first visit, default follows browser locale (Fahrenheit for US, Celsius otherwise). Chosen unit is restored on reload/revisit.
+### REQ-FEAT-004 · approved · source: requirements:functional-favorite-cities
 
-### REQ-FEAT-FAVORITES · approved · source: requirements:feature:Favorite cities
+Visitors can save the currently viewed city as a favorite and later reopen or remove it from a browser-stored favorites list.
 
-Visitors can save, reopen and remove favorite cities, stored only in the browser.
+Save a city as a favorite: control reflects favorite state; saving an already-favorited city does not duplicate it; stored in the browser.
+Open and remove favorites: favorites list lets the visitor select a favorite to load its weather/forecasts, or remove one (deleted from list and browser). Favorites are restored on revisit in the same browser; an empty favorites area shows a helpful empty-state message.
 
-Save a city as a favorite: adds the viewed city to a browser-stored favorites list, control reflects favorite state, no duplicate entries if already a favorite. Open and remove favorites: favorites list lets a visitor select one to load its weather/forecasts, or remove one (deleted from list and browser); favorites restored on revisit in the same browser; empty favorites area shows a helpful empty-state message explaining how to add favorites.
+### REQ-FEAT-005 · approved · source: requirements:functional-local-weather
 
-### REQ-FEAT-LOCALWEATHER · approved · source: requirements:feature:Local weather
+On load, the app optionally detects the visitor's location (where supported) to show local weather without typing a city.
 
-On load, the app optionally detects the visitor's location to show local weather, falling back gracefully otherwise.
+If the browser supports it, the app offers to detect location and, if permission is granted, shows current weather and forecasts for that location. If permission is declined, unsupported, or lookup fails, the app falls back to manual search, favorites or the last view without showing an error or blocking.
 
-Where the browser supports it, the app offers to detect location and, if permission granted, shows current weather and forecasts for that location. If permission is declined, unsupported, or lookup fails, the app falls back to manual search, favorites, or last view without showing an error or blocking.
+### REQ-FEAT-006 · approved · source: requirements:functional-weather-service-backend
 
-### REQ-FEAT-BACKEND · approved · source: requirements:feature:Weather service backend
+The frontend calls the app's own backend endpoints, which call the weather provider for geocoding, current weather and both forecasts.
 
-The frontend calls the app's own backend endpoints, which proxy the weather provider for geocoding, current weather and forecasts.
+The backend returns a clear error status the frontend can show the user when the provider is unavailable, rate-limits or errors.
 
-Backend calls the weather provider for geocoding, current weather, 5-day forecast and 24-hour forecast. The backend returns a clear error status the frontend can show the user when the provider is unavailable, rate-limits, or errors.
+### REQ-FEAT-007 · approved · source: requirements:functional-layout-documentation
 
-**Related:** REQ-SERVICES
+Responsive layout for mobile and desktop, plus basic setup and usage documentation with no real credentials.
 
-### REQ-FEAT-LAYOUTDOC · approved · source: requirements:feature:Layout & documentation
+Responsive mobile and desktop layout: search, current weather, forecasts, unit toggle and favorites all usable on phone and computer; no horizontal scrolling and tap-friendly controls on mobile; desktop uses available width; resizing reflows without breaking or hiding content.
+Setup documentation: instructions so a developer/operator can configure the provider API key via the documented environment/secret variable and start the app; configuration examples show only bracketed placeholders, no real credentials.
+Usage guidance: brief guidance on searching a city, switching °C/°F, saving/reopening favorites, and that favorites and unit preference are browser-only and do not sync across devices.
 
-Covers the responsive mobile/desktop layout plus basic setup and usage documentation.
+### NFR-001 · approved · source: requirements:NFR-001
 
-Responsive mobile and desktop layout: adapts to screen size so search, current weather, forecasts, unit toggle and favorites are usable on phone and computer; no horizontal scrolling and tap-friendly controls on mobile; desktop uses available width appropriately; resizing reflows without breaking or hiding essential content. Setup documentation: instructions so a developer/operator can configure the provider API key via the documented environment/secret variable and start the app; configuration examples show only bracketed placeholders, no real credentials. Usage guidance: brief guidance on searching a city, switching °C/°F, saving/reopening favorites, and makes clear favorites and unit preference are stored only in the browser and do not sync across devices.
-
-### REQ-NFR-001 · approved · source: requirements:NFR-001
-
-Performance: cache weather responses to reuse provider calls.
+Performance: backend caches weather responses to reuse provider calls.
 
 The backend caches each city's geocoding, current weather and forecast responses for a short period so repeated searches for the same popular city return instantly and share a single provider call, keeping the app within the provider's free and rate limits.
 
-**Related:** REQ-FEAT-BACKEND, REQ-SERVICES
+**Related:** REQ-FEAT-006
 
-### REQ-NFR-002 · approved · source: requirements:NFR-002
+### NFR-002 · approved · source: requirements:NFR-002
 
-Security: the weather provider API key stays server-side.
+Security: the provider API key stays server-side and is never exposed to the browser.
 
-The API key is configured only on the server through environment or secret configuration and is never sent to or exposed in the browser. Backend error responses must not leak the key or internal details.
+The weather provider API key is configured only on the server through environment or secret configuration and is never sent to or exposed in the browser; backend error responses must not leak the key or internal details.
 
-**Related:** REQ-FEAT-BACKEND, REQ-SERVICES
+**Related:** REQ-FEAT-006
 
-### REQ-NFR-003 · approved · source: requirements:NFR-003
+### NFR-003 · approved · source: requirements:NFR-003
 
-Privacy: favorites and unit preference stay on the device.
+Privacy: favorites and unit preference stay on the device, with no accounts or server-side personal data.
 
-Favorite cities and the Celsius/Fahrenheit preference are stored only in the user's own browser; no accounts, no server-side personal data, and favorites do not sync across devices or browsers.
+Favorite cities and the Celsius/Fahrenheit preference are stored only in the user's own browser; there are no accounts, no server-side personal data, and favorites do not sync across devices or browsers.
 
-**Related:** REQ-FEAT-FAVORITES, REQ-FEAT-UNITS
+**Related:** REQ-FEAT-004, REQ-FEAT-003
 
-### REQ-NFR-004 · approved · source: requirements:NFR-004
+### NFR-004 · approved · source: requirements:NFR-004
 
-Availability: graceful handling of provider failures.
+Availability: graceful handling of provider failures with clear retry messaging.
 
 When the weather provider is unavailable, times out, rate-limits or returns an error, the app shows a clear error inviting the user to retry and never displays blank, stale or misleading weather; the forecast area can retry independently.
 
-**Related:** REQ-FEAT-BACKEND
+**Related:** REQ-FEAT-001, REQ-FEAT-002, REQ-FEAT-006
 
-### REQ-NFR-005 · approved · source: requirements:NFR-005
+### NFR-005 · approved · source: requirements:NFR-005
 
-Maintainability: controlled failure when the API key is missing.
+Maintainability: controlled failure when the provider API key is missing.
 
 If the provider API key is missing or not configured, the backend fails in a controlled way with a configuration error rather than calling the provider with no key.
 
-**Related:** REQ-FEAT-BACKEND
+**Related:** REQ-FEAT-006, NFR-002
 
-### REQ-NFR-006 · approved · source: requirements:NFR-006
+### NFR-006 · approved · source: requirements:NFR-006
 
-Usability: comfortable use on mobile and desktop.
+Usability: layout must be comfortable on both mobile and desktop.
 
-No horizontal scrolling and tap-friendly controls on mobile; desktop uses available width appropriately; resizing the window reflows the layout without breaking or hiding essential content.
+On mobile there is no horizontal scrolling and controls are tap-friendly; on desktop the available width is used appropriately; resizing the window reflows the layout without breaking or hiding essential content.
 
-**Related:** REQ-FEAT-LAYOUTDOC
+**Related:** REQ-FEAT-007
 
-### REQ-NFR-007 · approved · source: requirements:NFR-007
+### NFR-007 · approved · source: requirements:NFR-007
 
-Security: no real credentials in documentation.
+Security: documentation and configuration examples must never show real credentials.
 
 All documentation and configuration examples use only bracketed placeholders such as <your-openweather-api-key> and never show real credentials, keys or secrets.
 
-**Related:** REQ-FEAT-LAYOUTDOC
+**Related:** REQ-FEAT-007, NFR-002
 <!-- sdlc:auto:end narrative -->
 
 <!-- sdlc:auto:start summary -->

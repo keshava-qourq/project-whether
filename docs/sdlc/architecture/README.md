@@ -5,139 +5,173 @@
 <!-- sdlc:auto:start narrative -->
 ## Overview
 
-### ARCH-001 · approved · source: architecture:summary
+### ARCH-SUM-001 · approved · source: architecture:summary
 
-Project-whether is an anonymous React 19 SPA backed by a thin FastAPI proxy that calls OpenWeatherMap for geocoding, current weather and forecasts, with Redis caching and an idle PostgreSQL instance reserved for the future.
+Lightweight, anonymous weather app: React 19 SPA talking to a thin FastAPI proxy over OpenWeatherMap, with Redis caching and an idle, reserved PostgreSQL instance.
 
-Approved v1 architecture. The backend exists chiefly to keep OPENWEATHER_API_KEY server-side and to cache provider responses in Redis for a few minutes so repeated searches for popular cities share one provider call and stay inside rate limits. Favorites and the C/F unit preference live only in browser localStorage by design -- no personal data is stored server-side. Managed PostgreSQL 16 is provisioned but sits idle as a future home for optional accounts or analytics. Everything runs on AWS, with the SPA and API served from two separate origins; the SPA sends requests to the API base URL from NEXT_PUBLIC/VITE config.
+React 19 single-page frontend talks to a FastAPI 0.115 backend that proxies OpenWeatherMap for geocoding, current weather, 5-day forecast and 24-hour forecast. The backend exists chiefly to keep OPENWEATHER_API_KEY server-side and to cache provider responses in Redis for a few minutes so repeated searches for popular cities share one provider call and stay inside rate limits. Favorites and the C/F unit preference live only in browser localStorage by design, so no personal data is stored server-side; managed PostgreSQL 16 is provisioned but sits idle as a future home for optional accounts or analytics. Everything runs on AWS, with the SPA and API served from two separate origins and the SPA sending requests to the API base URL from NEXT_PUBLIC/VITE config.
 
-**Related:** ARCH-COMP-FRONTEND, ARCH-COMP-BACKEND, ARCH-COMP-CACHE, ARCH-COMP-DB, ARCH-COMP-PROVIDER, ARCH-DEPLOY-TOPOLOGY
+**Related:** REQ-STACK-001, REQ-SERVICES-001
 
-### ARCH-COMP-FRONTEND · approved · source: architecture:component:frontend
+### ARCH-COMP-001 · approved · source: architecture:component:frontend
 
-Weather SPA built in React 19: a single-screen responsive UI for city search, current weather, 5-day and 24-hour forecasts, C/F toggle, favorites and a geolocation prompt.
+Weather SPA (React 19): single-screen responsive UI for all weather features.
 
-Reads and writes favorites and unit preference directly in browser localStorage and reads the browser geolocation API; holds no server-side state. Calls the backend API for all weather data (geocoding, current conditions, forecasts).
+Single-screen responsive UI for city search, current weather, 5-day and 24-hour forecasts, C/F toggle, favorites and geolocation prompt. Reads/writes favorites and unit preference in browser localStorage and reads geolocation. Calls the backend API for all weather data.
 
-**Related:** ARCH-COMP-BACKEND, ARCH-CP-SEARCH, ARCH-CP-FORECAST, ARCH-TECH-FRONTEND
+**Related:** REQ-FEAT-001, REQ-FEAT-002, REQ-FEAT-003, REQ-FEAT-004, REQ-FEAT-005, REQ-FEAT-007, NFR-003, NFR-006
 
-### ARCH-COMP-BACKEND · approved · source: architecture:component:backend
+### ARCH-COMP-002 · approved · source: architecture:component:backend
 
-Weather Proxy API built in FastAPI 0.115: a thin proxy wrapping OpenWeatherMap for geocoding, current weather and forecasts.
+Weather Proxy API (FastAPI 0.115): thin proxy that holds the provider key, caches responses, and returns clean errors.
 
-Holds the provider API key server-side so it is never exposed to the client, caches responses in Redis, and returns clean error statuses without leaking the key or internal details.
+Thin proxy that wraps OpenWeatherMap for geocoding, current weather and forecasts, holds the provider API key server-side, caches responses in Redis, and returns clean error statuses without leaking the key or internal details.
 
-**Related:** ARCH-COMP-FRONTEND, ARCH-COMP-CACHE, ARCH-COMP-PROVIDER, ARCH-EP-GEOCODE, ARCH-EP-WEATHER, ARCH-EP-FORECAST, ARCH-EP-HEALTH, ARCH-TECH-BACKEND
+**Related:** REQ-FEAT-006, NFR-001, NFR-002, NFR-005
 
-### ARCH-COMP-CACHE · approved · source: architecture:component:cache
+### ARCH-COMP-003 · approved · source: architecture:component:cache
 
-Redis 7 (redis:7-alpine) short-TTL response cache keyed by location.
+Response Cache (Redis 7, redis:7-alpine): short-TTL cache of geocoding/weather/forecast responses.
 
-Caches geocoding, current weather and forecast responses so repeated requests for the same city reuse a single OpenWeatherMap call and return instantly, keeping the app inside provider rate limits.
+Short-TTL cache of geocoding, current weather and forecast responses keyed by location so repeated requests for the same city reuse a single provider call and return instantly.
 
-**Related:** ARCH-COMP-BACKEND, ARCH-COMP-PROVIDER
+**Related:** NFR-001
 
-### ARCH-COMP-DB · approved · source: architecture:component:database
+### ARCH-COMP-004 · approved · source: architecture:component:database
 
-Managed PostgreSQL 16 database, provisioned but idle at MVP.
+PostgreSQL 16 (reserved): provisioned but idle managed relational database for future needs.
 
-Reserved as the future home for optional accounts, cross-device favorites sync or usage analytics without re-architecting. No server-side personal data is stored today; favorites and unit preference live only in browser localStorage.
+Managed relational database provisioned but idle today; reserved as the future home for optional accounts, cross-device favorites sync or usage analytics without re-architecting. No server-side personal data is stored at MVP.
 
-**Related:** ARCH-TECH-DB
+**Related:** REQ-STACK-001, NFR-003
 
-### ARCH-COMP-PROVIDER · approved · source: architecture:component:weather_provider
+### ARCH-COMP-005 · approved · source: architecture:component:weather_provider
 
-OpenWeatherMap is the external third-party provider for all weather data.
+OpenWeatherMap: external third-party provider for geocoding, current conditions, and both forecasts.
 
-Supplies geocoding (city search), current conditions, 5-day forecast and 24-hour hourly forecast via a single API key, which the backend holds server-side.
+External third-party provider supplying geocoding (city search), current conditions, 5-day forecast and 24-hour hourly forecast via a single API key.
 
-**Related:** ARCH-COMP-BACKEND, ARCH-COMP-CACHE
+**Related:** REQ-SERVICES-001
 
-### ARCH-CP-SEARCH · approved · source: architecture:critical_path:city_search_and_current_weather
+### ARCH-PATH-001 · approved · source: architecture:critical-path:city-search-and-current-weather
 
-City search and current weather critical path: visitor types a city name (>=2 chars), frontend calls backend geocode, backend resolves via OpenWeatherMap (cached), then frontend requests current weather plus forecasts for the chosen coordinates.
+City search and current weather critical path: client-validated input, cached geocoding, then current weather plus forecasts on selection.
 
-Empty/whitespace input is rejected client-side without calling the provider; no matches shows a clear message; provider failures return a clean error for retry.
+Visitor types a city name (>=2 chars); the frontend calls the backend geocode endpoint; the backend resolves matches via OpenWeatherMap (cached); on selection the frontend requests current weather plus forecasts for the chosen coordinates. Empty/whitespace input is rejected client-side without calling the provider, no matches shows a clear message, and provider failures return a clean error for retry.
 
-**Related:** ARCH-COMP-FRONTEND, ARCH-COMP-BACKEND, ARCH-COMP-PROVIDER, ARCH-EP-GEOCODE, ARCH-EP-WEATHER
+**Related:** REQ-FEAT-001
 
-### ARCH-CP-FORECAST · approved · source: architecture:critical_path:forecast_retrieval_with_unit_toggle
+### ARCH-PATH-002 · approved · source: architecture:critical-path:forecast-retrieval-with-unit-toggle
 
-After a city is displayed, the frontend requests the combined 5-day and 24-hour forecast from the backend, served from Redis or fetched from OpenWeatherMap.
+Forecast retrieval and unit toggle: combined forecast fetched once, served from cache or provider, unit switch re-renders without a new call.
 
-Temperatures are rendered in the active unit. The client-side C/F toggle re-renders all current and forecast temperatures instantly from already-fetched data without a new provider call.
+After a city is displayed, the frontend requests the combined 5-day and 24-hour forecast from the backend. The backend serves from Redis or fetches from OpenWeatherMap. Temperatures are rendered in the active unit, and the client-side C/F toggle re-renders all current and forecast temperatures instantly from already-fetched data without a new provider call.
 
-**Related:** ARCH-COMP-FRONTEND, ARCH-COMP-BACKEND, ARCH-COMP-CACHE, ARCH-EP-FORECAST
+**Related:** REQ-FEAT-002, REQ-FEAT-003
 
-### ARCH-EP-GEOCODE · approved · source: architecture:endpoint:GET /api/geocode
+### ARCH-ENDPOINT-001 · approved · source: architecture:endpoint:/api/geocode
 
-GET /api/geocode resolves a city name to matching locations (city, region/state, country, lat, lon) via OpenWeatherMap geocoding.
+GET /api/geocode resolves a city name to matching locations via OpenWeatherMap geocoding.
 
-Rejects queries shorter than two non-whitespace characters.
+Returns city, region/state, country, lat, lon. Rejects queries shorter than two non-whitespace characters.
 
-**Related:** ARCH-COMP-BACKEND, ARCH-COMP-PROVIDER, ARCH-CP-SEARCH
+**Related:** REQ-FEAT-001
 
-### ARCH-EP-WEATHER · approved · source: architecture:endpoint:GET /api/weather
+### ARCH-ENDPOINT-002 · approved · source: architecture:endpoint:/api/weather
 
-GET /api/weather returns current conditions (temperature, feels-like, humidity, wind, condition icon code and English description) for given coordinates.
+GET /api/weather returns current conditions for given coordinates in a base unit for client-side conversion.
 
-Values are provided in a base unit for client-side conversion between °C and °F.
+Returns temperature, feels-like, humidity, wind, condition icon code and English description.
 
-**Related:** ARCH-COMP-BACKEND, ARCH-CP-SEARCH
+**Related:** REQ-FEAT-001
 
-### ARCH-EP-FORECAST · approved · source: architecture:endpoint:GET /api/forecast
+### ARCH-ENDPOINT-003 · approved · source: architecture:endpoint:/api/forecast
 
-GET /api/forecast returns the 5-day daily forecast (day, icon, high, low) and the 24-hour hourly forecast (time, icon, temp) for given coordinates.
+GET /api/forecast returns the 5-day daily forecast and 24-hour hourly forecast for given coordinates.
 
-**Related:** ARCH-COMP-BACKEND, ARCH-CP-FORECAST
+5-day: day, icon, high, low. 24-hour: time, icon, temp.
 
-### ARCH-EP-HEALTH · approved · source: architecture:endpoint:GET /health
+**Related:** REQ-FEAT-002
+
+### ARCH-ENDPOINT-004 · approved · source: architecture:endpoint:/health
 
 GET /health is a liveness/readiness check that also reports whether the provider API key is configured.
 
-A missing OpenWeatherMap API key surfaces as a controlled configuration error rather than a silent failure.
+Surfaces a missing key as a controlled configuration error.
 
-**Related:** ARCH-COMP-BACKEND
+**Related:** NFR-005
 
-### ARCH-DEPLOY-TOPOLOGY · approved · source: architecture:deployment_nodes
+### ARCH-NODE-001 · approved · source: architecture:deployment-node:SPA-Host
 
-All components are deployed on AWS: the SPA as a static build on S3 + CloudFront, the API as a FastAPI/Python 3.12 container on ECS Fargate, Redis via managed ElastiCache, PostgreSQL via managed RDS, and OpenWeatherMap as an external third-party SaaS.
+SPA Host: React 19 static build served from S3 + CloudFront.
 
-Nodes: SPA Host (React 19 static build on S3 + CloudFront, static assets served from the browser); API Service (FastAPI 0.115 proxy, Python 3.12 on AWS ECS Fargate, small container); Redis Cache (Redis 7 / redis:7-alpine, managed ElastiCache in AWS); PostgreSQL (reserved) (Amazon RDS for PostgreSQL 16); OpenWeatherMap (external API, third-party SaaS).
+Static assets served to the browser.
 
-**Related:** ARCH-COMP-FRONTEND, ARCH-COMP-BACKEND, ARCH-COMP-CACHE, ARCH-COMP-DB, ARCH-COMP-PROVIDER, ARCH-TECH-CLOUD
+**Related:** ARCH-COMP-001
 
-### ARCH-TECH-FRONTEND · approved · source: architecture:technology_decision:frontend
+### ARCH-NODE-002 · approved · source: architecture:deployment-node:API-Service
 
-Chose React 19 for the frontend over Vue and Svelte.
+API Service: FastAPI 0.115 proxy running on Python 3.12, AWS ECS Fargate (small container).
+
+Hosts the backend proxy endpoints.
+
+**Related:** ARCH-COMP-002
+
+### ARCH-NODE-003 · approved · source: architecture:deployment-node:Redis-Cache
+
+Redis Cache: Redis 7 (redis:7-alpine) on managed AWS ElastiCache.
+
+Hosts the response cache.
+
+**Related:** ARCH-COMP-003
+
+### ARCH-NODE-004 · approved · source: architecture:deployment-node:PostgreSQL-reserved
+
+PostgreSQL (reserved): Amazon RDS for PostgreSQL 16.
+
+Reserved, idle at MVP for future server-side data needs.
+
+**Related:** ARCH-COMP-004
+
+### ARCH-NODE-005 · approved · source: architecture:deployment-node:OpenWeatherMap
+
+OpenWeatherMap: external third-party SaaS API.
+
+Provides geocoding, current weather and forecast data consumed by the backend.
+
+**Related:** ARCH-COMP-005
+
+### ARCH-TECH-001 · approved · source: architecture:technology-decision:frontend
+
+Frontend chosen: React 19, over alternatives Vue and Svelte.
 
 The whole app is a single screen that updates instantly as the user searches, flips C/F or opens a favorite; React 19 handles this interactive state and reads localStorage and the geolocation API directly for favorites and unit preference.
 
-**Related:** ARCH-COMP-FRONTEND
+**Related:** REQ-STACK-001
 
-### ARCH-TECH-BACKEND · approved · source: architecture:technology_decision:backend
+### ARCH-TECH-002 · approved · source: architecture:technology-decision:backend
 
-Chose FastAPI 0.115 for the backend over Express and Flask.
+Backend chosen: FastAPI 0.115, over alternatives Express and Flask.
 
 A thin proxy is needed only to keep OPENWEATHER_API_KEY server-side and to cache provider responses; FastAPI 0.115 is lightweight, async-friendly for outbound provider calls, and quick to stand up for this focused job.
 
-**Related:** ARCH-COMP-BACKEND
+**Related:** REQ-STACK-001, NFR-002
 
-### ARCH-TECH-DB · approved · source: architecture:technology_decision:database
+### ARCH-TECH-003 · approved · source: architecture:technology-decision:database
 
-Chose PostgreSQL 16 over no database or DynamoDB, provisioned but unused at MVP.
+Database chosen: PostgreSQL 16, over alternatives None-at-MVP and DynamoDB.
 
 The product stores nothing server-side today, but PostgreSQL 16 is provisioned as the default so optional accounts, cross-device favorites sync or usage analytics can be added later without re-architecting.
 
-**Related:** ARCH-COMP-DB
+**Related:** REQ-STACK-001
 
-### ARCH-TECH-CLOUD · approved · source: architecture:technology_decision:cloud
+### ARCH-TECH-004 · approved · source: architecture:technology-decision:cloud
 
-Chose AWS over GCP and Azure as the hosting platform.
+Cloud chosen: AWS, over alternatives GCP and Azure.
 
 AWS hosts the static SPA and the small FastAPI proxy, offers managed Redis (ElastiCache) and managed PostgreSQL (RDS), and its pay-for-use pricing keeps idle costs low for a free consumer app with unpredictable traffic.
 
-**Related:** ARCH-DEPLOY-TOPOLOGY
+**Related:** REQ-STACK-001
 <!-- sdlc:auto:end narrative -->
 
 <!-- sdlc:auto:start building-blocks -->

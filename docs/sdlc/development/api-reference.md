@@ -5,18 +5,15 @@
 <!-- sdlc:auto:start endpoints -->
 | Method | Path | Handler | Source | Summary |
 |---|---|---|---|---|
+| GET | /api/forecast | forecast | `backend/app/routers/weather.py:39` | — |
+| GET | /api/geocode | geocode | `backend/app/routers/geocode.py:18` | — |
+| GET | /api/weather | weather | `backend/app/routers/weather.py:21` | — |
 | POST | /auth/login | login | `backend/app/auth.py:130` | — |
 | GET | /auth/me | me | `backend/app/auth.py:138` | — |
-| GET | /health | health | `backend/app/main.py:88` | Liveness probe, and the only route here that is not a stub. |
+| GET | /health | health | `backend/app/main.py:92` | Liveness probe. Also reports whether the weather provider's API key is |
 <!-- sdlc:auto:end endpoints -->
 
 <!-- sdlc:auto:start drift -->
-**Designed but missing:**
-
-- GET /api/forecast
-- GET /api/geocode
-- GET /api/weather
-
 **Code only:**
 
 - GET /auth/me
@@ -24,5 +21,5 @@
 <!-- sdlc:auto:end drift -->
 
 <!-- sdlc:auto:start source -->
-Generated from commit `a48e9b6`
+Generated from commit `ab393b2`
 <!-- sdlc:auto:end source -->

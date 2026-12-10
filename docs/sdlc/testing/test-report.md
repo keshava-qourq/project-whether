@@ -11,5 +11,16 @@ _No unit-test run yet._
 <!-- sdlc:auto:end unit -->
 
 <!-- sdlc:auto:start dev-checks -->
-_No development runs yet._
+### Sprint 2
+
+_No test steps recorded._
+
+### Sprint 1
+
+| Step | Status | Ticket | Finished |
+|---|---|---|---|
+| write_tests | failed | US-001 | 2026-12-10 |
+| write_tests | succeeded | US-002 | 2026-12-10 |
+| write_tests | succeeded | US-009 | 2026-12-10 |
+| write_tests | succeeded | US-011 | 2026-12-10 |
 <!-- sdlc:auto:end dev-checks -->
