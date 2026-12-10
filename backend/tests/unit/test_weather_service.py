@@ -19,6 +19,36 @@ _FORECAST_LIST = [
         "weather": [{"icon": "02d"}],
     },
     {
+        "dt_txt": "2026-12-10 15:00:00",
+        "main": {"temp": 16.0},
+        "weather": [{"icon": "02d"}],
+    },
+    {
+        "dt_txt": "2026-12-10 18:00:00",
+        "main": {"temp": 13.0},
+        "weather": [{"icon": "03d"}],
+    },
+    {
+        "dt_txt": "2026-12-10 21:00:00",
+        "main": {"temp": 11.0},
+        "weather": [{"icon": "04d"}],
+    },
+    {
+        "dt_txt": "2026-12-11 00:00:00",
+        "main": {"temp": 9.0},
+        "weather": [{"icon": "04n"}],
+    },
+    {
+        "dt_txt": "2026-12-11 03:00:00",
+        "main": {"temp": 8.0},
+        "weather": [{"icon": "04n"}],
+    },
+    {
+        "dt_txt": "2026-12-11 06:00:00",
+        "main": {"temp": 7.0},
+        "weather": [{"icon": "01d"}],
+    },
+    {
         "dt_txt": "2026-12-11 09:00:00",
         "main": {"temp": 6.0},
         "weather": [{"icon": "03d"}],
@@ -79,14 +109,69 @@ def test_ac027_returns_five_day_and_24_hour_forecast(monkeypatch: pytest.MonkeyP
 
     assert [day.day for day in result.daily] == ["2026-12-10", "2026-12-11"]
     first_day = result.daily[0]
-    assert first_day.high == 14.0
+    assert first_day.high == 16.0
     assert first_day.low == 10.0
     assert first_day.icon == "02d"  # the midday (12:00) reading wins
 
-    assert len(result.hourly) == len(_FORECAST_LIST)
+    assert len(result.hourly) == 24
     assert result.hourly[0].time == "09:00"
     assert result.hourly[0].temp == 10.0
     assert result.hourly[0].icon == "01d"
+
+
+def test_ac011_hourly_forecast_has_24_entries_each_with_time_icon_and_temp(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("OPENWEATHERMAP_API_KEY", "key")
+
+    def fake_get(url: str, params: dict, timeout: float) -> _FakeResponse:
+        return _FakeResponse({"list": _FORECAST_LIST})
+
+    monkeypatch.setattr(httpx, "get", fake_get)
+    result = service.get_forecast(lat=52.52, lon=13.405)
+
+    assert len(result.hourly) == 24
+    for hour in result.hourly:
+        assert hour.time
+        assert hour.icon
+        assert isinstance(hour.temp, float)
+
+
+def test_ac012_hourly_forecast_is_one_contiguous_gap_free_sequence(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("OPENWEATHERMAP_API_KEY", "key")
+
+    def fake_get(url: str, params: dict, timeout: float) -> _FakeResponse:
+        return _FakeResponse({"list": _FORECAST_LIST})
+
+    monkeypatch.setattr(httpx, "get", fake_get)
+    result = service.get_forecast(lat=52.52, lon=13.405)
+
+    hours = [int(entry.time.split(":")[0]) for entry in result.hourly]
+    # 24 consecutive hours, one per clock hour, no gap, even as the
+    # hour-of-day wraps past midnight.
+    for previous, current in zip(hours, hours[1:], strict=False):
+        assert current == (previous + 1) % 24
+    times = [entry.time for entry in result.hourly]
+    assert len(times) == len(set(times))  # no duplicated hour
+
+
+def test_ac013_hourly_temperatures_stay_in_the_base_unit(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The service always requests `units=metric` from the provider regardless
+    of any display-unit preference; the frontend converts (AC-013)."""
+    monkeypatch.setenv("OPENWEATHERMAP_API_KEY", "key")
+    seen_params = {}
+
+    def fake_get(url: str, params: dict, timeout: float) -> _FakeResponse:
+        seen_params.update(params)
+        return _FakeResponse({"list": _FORECAST_LIST})
+
+    monkeypatch.setattr(httpx, "get", fake_get)
+    service.get_forecast(lat=60.0, lon=60.0)
+    assert seen_params["units"] == "metric"
 
 
 def test_ac028_weather_provider_failure_becomes_a_weather_provider_error(

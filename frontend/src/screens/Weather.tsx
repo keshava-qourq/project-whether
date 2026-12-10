@@ -57,11 +57,17 @@ type ForecastDay = {
   low: number;
 };
 
+type ForecastHour = {
+  time: string;
+  icon: string;
+  temp: number;
+};
+
 type ForecastState =
   | { mode: "idle" }
   | { mode: "loading" }
   | { mode: "error" }
-  | { mode: "success"; days: ForecastDay[] };
+  | { mode: "success"; days: ForecastDay[]; hours: ForecastHour[] };
 
 function toFahrenheit(celsius: number): number {
   return celsius * 1.8 + 32;
@@ -124,6 +130,11 @@ export default function Screen() {
         icon: day.icon,
         high: day.high,
         low: day.low,
+      })),
+      hours: data.hourly.map((hour) => ({
+        time: hour.time,
+        icon: hour.icon,
+        temp: hour.temp,
       })),
     });
   }, []);
@@ -334,6 +345,56 @@ export default function Screen() {
                       {formatTemp(day.high, unit)}
                     </span>
                     <span className="text-xs text-slate-500">{formatTemp(day.low, unit)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </CardContent>
+        </Card>
+      )}
+
+      {selected && (
+        <Card className="mt-6">
+          <CardHeader>
+            <CardTitle>24-hour forecast</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {forecast.mode === "loading" && (
+              <p className="text-sm text-slate-500">Loading hourly forecast…</p>
+            )}
+
+            {forecast.mode === "error" && (
+              <div className="flex flex-col items-start gap-2">
+                <p className="text-sm text-red-600">
+                  We could not load the hourly forecast. Please try again.
+                </p>
+                <Button type="button" onClick={() => void loadForecast(selected)}>
+                  Retry
+                </Button>
+              </div>
+            )}
+
+            {forecast.mode === "success" && (
+              <ul
+                className="flex gap-3 overflow-x-auto pb-2"
+                style={{ scrollSnapType: "x proximity" }}
+              >
+                {forecast.hours.map((hour, index) => (
+                  <li
+                    key={`${hour.time}-${index}`}
+                    className="flex min-w-[64px] flex-shrink-0 flex-col items-center gap-1 rounded-md border border-slate-100 p-2 text-center"
+                    style={{ scrollSnapAlign: "start" }}
+                  >
+                    <span className="text-xs font-medium text-slate-500">{hour.time}</span>
+                    <img
+                      src={`https://openweathermap.org/img/wn/${hour.icon}@2x.png`}
+                      alt={hour.time}
+                      width={32}
+                      height={32}
+                    />
+                    <span className="text-sm font-medium text-slate-900">
+                      {formatTemp(hour.temp, unit)}
+                    </span>
                   </li>
                 ))}
               </ul>

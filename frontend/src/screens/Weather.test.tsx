@@ -29,6 +29,12 @@ const lisbonWeather = {
   conditionDescription: "Partly cloudy",
 };
 
+const lisbonHours = Array.from({ length: 24 }, (_, index) => ({
+  time: `${String(index).padStart(2, "0")}:00`,
+  icon: "01d",
+  temp: 25 + index,
+}));
+
 const lisbonForecast = {
   daily: [
     { day: "Mon", icon: "01d", high: 20, low: 10 },
@@ -37,7 +43,7 @@ const lisbonForecast = {
     { day: "Thu", icon: "04d", high: 18, low: 8 },
     { day: "Fri", icon: "10d", high: 17, low: 7 },
   ],
-  hourly: [],
+  hourly: lisbonHours,
 };
 
 function mockApi({
@@ -287,6 +293,94 @@ describe("Weather screen", () => {
       await screen.findByText("We could not load the forecast. Please try again."),
     ).toBeInTheDocument();
     expect(screen.queryByText("Mon")).not.toBeInTheDocument();
+
+    const callsBeforeRetry = getSpy.mock.calls.length;
+    const retryButtons = screen.getAllByRole("button", { name: "Retry" });
+    await act(async () => {
+      fireEvent.click(retryButtons[retryButtons.length - 1]);
+    });
+
+    expect(getSpy.mock.calls.length).toBeGreaterThan(callsBeforeRetry);
+    expect(getSpy).toHaveBeenLastCalledWith("/api/forecast", {
+      params: { query: { lat: 38.7, lon: -9.1 } },
+    });
+  });
+
+  it("[AC-011] shows the next 24 hours each with time, condition icon and temperature in the active unit", async () => {
+    mockApi();
+
+    render(<Screen />);
+    await searchFor("Lisbon");
+    const result = await screen.findByText("Lisbon");
+    await act(async () => {
+      fireEvent.click(result);
+    });
+
+    expect(await screen.findByText("24-hour forecast")).toBeInTheDocument();
+    expect(await screen.findByText("00:00")).toBeInTheDocument();
+    expect(screen.getByText("23:00")).toBeInTheDocument();
+    expect(screen.getByText("25°C")).toBeInTheDocument();
+    expect(screen.getByText("48°C")).toBeInTheDocument();
+    const icons = screen.getAllByAltText("00:00");
+    expect((icons[0] as HTMLImageElement).src).toContain("01d");
+  });
+
+  it("[AC-012] renders the full 24 hours in a horizontally scrollable strip", async () => {
+    mockApi();
+
+    render(<Screen />);
+    await searchFor("Lisbon");
+    const result = await screen.findByText("Lisbon");
+    await act(async () => {
+      fireEvent.click(result);
+    });
+
+    const firstHour = await screen.findByText("00:00");
+    const strip = firstHour.closest("ul");
+    expect(strip).not.toBeNull();
+    expect(strip?.className).toContain("overflow-x-auto");
+    expect(strip?.querySelectorAll("li")).toHaveLength(24);
+
+    expect(screen.getByText("Current weather for Lisbon, Lisboa, Portugal")).toBeInTheDocument();
+    expect(screen.getByText("5-day forecast")).toBeInTheDocument();
+  });
+
+  it("[AC-013] updates all hourly temperatures when the unit toggle changes", async () => {
+    mockApi();
+
+    render(<Screen />);
+    await searchFor("Lisbon");
+    const result = await screen.findByText("Lisbon");
+    await act(async () => {
+      fireEvent.click(result);
+    });
+
+    expect(await screen.findByText("25°C")).toBeInTheDocument();
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "°F" }));
+    });
+
+    expect(screen.getByText("77°F")).toBeInTheDocument();
+    expect(screen.queryByText("25°C")).not.toBeInTheDocument();
+  });
+
+  it("[AC-011][NFR-004] shows a retryable error for the hourly forecast when it fails to load", async () => {
+    const getSpy = mockApi({
+      forecastImpl: async () => ({ data: undefined, error: { detail: "upstream failure" } }),
+    });
+
+    render(<Screen />);
+    await searchFor("Lisbon");
+    const result = await screen.findByText("Lisbon");
+    await act(async () => {
+      fireEvent.click(result);
+    });
+
+    expect(
+      await screen.findByText("We could not load the hourly forecast. Please try again."),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("00:00")).not.toBeInTheDocument();
 
     const callsBeforeRetry = getSpy.mock.calls.length;
     const retryButtons = screen.getAllByRole("button", { name: "Retry" });
