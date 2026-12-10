@@ -17,8 +17,10 @@ from sqlalchemy import inspect
 
 from app import auth
 from app.database import DATABASE_URL, engine
+from app.routers import geocode, weather
 from app.seed import seed_from_env
 from app.services import configured_services
+from app.weather.service import is_api_key_configured
 
 _ALEMBIC_INI = Path(__file__).resolve().parent.parent / "alembic.ini"
 
@@ -83,9 +85,17 @@ app.add_middleware(
     allow_headers=["*"],
 )
 app.include_router(auth.router)
+app.include_router(geocode.router)
+app.include_router(weather.router)
 
 
 @app.get("/health")
 async def health() -> dict[str, object]:
-    """Liveness probe, and the only route here that is not a stub."""
-    return {"status": "ok", "services": configured_services()}
+    """Liveness probe. Also reports whether the weather provider's API key is
+    configured (AC-029), so a missing key surfaces here before any request to
+    GET /api/weather or GET /api/forecast would have to fail to reveal it."""
+    return {
+        "status": "ok",
+        "services": configured_services(),
+        "weatherApiKeyConfigured": is_api_key_configured(),
+    }

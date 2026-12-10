@@ -30,3 +30,53 @@ class UserRead(ApiModel):
     id: str
     email: str
     role: str
+
+
+class GeocodeLocation(ApiModel):
+    """One matching place returned by the provider's geocoding service."""
+
+    city: str
+    region: str | None = None
+    country: str
+    lat: float
+    lon: float
+
+
+class GeocodeResponse(ApiModel):
+    locations: list[GeocodeLocation]
+
+
+class WeatherResponse(ApiModel):
+    """Current conditions for a pair of coordinates, in a base unit (Celsius, km/h)."""
+
+    city: str
+    temperature: float
+    feels_like: float
+    humidity: float
+    wind_speed: float
+    condition_icon: str
+    condition_description: str
+
+
+class ForecastDay(ApiModel):
+    """One day of the 5-day daily forecast."""
+
+    day: str
+    icon: str
+    high: float
+    low: float
+
+
+class ForecastHour(ApiModel):
+    """One hour of the 24-hour hourly forecast."""
+
+    time: str
+    icon: str
+    temp: float
+
+
+class ForecastResponse(ApiModel):
+    """The 5-day daily forecast and the 24-hour hourly forecast for a pair of coordinates."""
+
+    daily: list[ForecastDay]
+    hourly: list[ForecastHour]

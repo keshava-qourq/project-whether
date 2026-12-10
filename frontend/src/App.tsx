@@ -1,6 +1,6 @@
 import { NavLink, Navigate, Route, Routes } from "react-router-dom";
 
-import Home from "@/screens/Home";
+import Weather from "@/screens/Weather";
 import Help from "@/screens/Help";
 
 const navLinkClass = ({ isActive }: { isActive: boolean }) =>
@@ -36,7 +36,7 @@ export default function App() {
       </aside>
       <main className="flex-1 overflow-auto">
         <Routes>
-          <Route path="/home" element={<Home />} />
+          <Route path="/home" element={<Weather />} />
           <Route path="/help" element={<Help />} />
           <Route path="*" element={<Navigate to="/home" replace />} />
         </Routes>

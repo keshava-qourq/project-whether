@@ -1,0 +1,201 @@
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { api } from "@/api/client";
+import Screen from "./Weather";
+
+async function searchFor(term: string) {
+  fireEvent.change(screen.getByLabelText("City name"), { target: { value: term } });
+  await act(async () => {
+    fireEvent.click(screen.getByRole("button", { name: "Search" }));
+  });
+}
+
+const lisbonLocation = {
+  city: "Lisbon",
+  region: "Lisboa",
+  country: "Portugal",
+  lat: 38.7,
+  lon: -9.1,
+};
+
+const lisbonWeather = {
+  city: "Lisbon",
+  temperature: 16,
+  feelsLike: 15,
+  humidity: 62,
+  windSpeed: 14,
+  conditionIcon: "02d",
+  conditionDescription: "Partly cloudy",
+};
+
+function mockApi({
+  weatherImpl,
+}: {
+  weatherImpl?: () => Promise<{ data?: unknown; error?: unknown }>;
+} = {}) {
+  return vi.spyOn(api, "GET").mockImplementation(async (path: string) => {
+    if (path === "/api/geocode") {
+      return {
+        data: { locations: [lisbonLocation] },
+        error: undefined,
+        response: new Response(),
+      } as never;
+    }
+    if (path === "/api/weather") {
+      if (weatherImpl) {
+        const result = await weatherImpl();
+        return { ...result, response: new Response() } as never;
+      }
+      return {
+        data: lisbonWeather,
+        error: undefined,
+        response: new Response(),
+      } as never;
+    }
+    throw new Error(`unexpected path ${path}`);
+  });
+}
+
+describe("Weather screen", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("[AC-001] queries the provider and shows matching locations with enough detail to disambiguate", async () => {
+    vi.spyOn(api, "GET").mockResolvedValue({
+      data: {
+        locations: [
+          { city: "Portland", region: "Oregon", country: "United States", lat: 45.5, lon: -122.6 },
+          { city: "Portland", region: "Maine", country: "United States", lat: 43.6, lon: -70.2 },
+        ],
+      },
+      error: undefined,
+      response: new Response(),
+    } as never);
+
+    render(<Screen />);
+    await searchFor("Portland");
+
+    expect(api.GET).toHaveBeenCalledWith("/api/geocode", { params: { query: { q: "Portland" } } });
+    await waitFor(() => expect(screen.getAllByText("Portland")).toHaveLength(2));
+    expect(screen.getByText("Oregon, United States")).toBeInTheDocument();
+    expect(screen.getByText("Maine, United States")).toBeInTheDocument();
+  });
+
+  it("[AC-002] loads and displays the current weather for the selected location", async () => {
+    mockApi();
+
+    render(<Screen />);
+    await searchFor("Lisbon");
+
+    const result = await screen.findByText("Lisbon");
+    await act(async () => {
+      fireEvent.click(result);
+    });
+
+    expect(screen.getByText("Current weather for Lisbon, Lisboa, Portugal")).toBeInTheDocument();
+    expect(screen.getByText("Latitude 38.7, longitude -9.1")).toBeInTheDocument();
+  });
+
+  it("[AC-003] shows the no matching city found message and no weather when nothing matches", async () => {
+    vi.spyOn(api, "GET").mockResolvedValue({
+      data: { locations: [] },
+      error: undefined,
+      response: new Response(),
+    } as never);
+
+    render(<Screen />);
+    await searchFor("Zzzznotacity");
+
+    expect(await screen.findByText("No matching city found.")).toBeInTheDocument();
+    expect(screen.queryByText(/Current weather for/)).not.toBeInTheDocument();
+  });
+
+  it("[AC-004] prompts for a city name and does not call the provider on an empty search", async () => {
+    const getSpy = vi.spyOn(api, "GET");
+
+    render(<Screen />);
+    await searchFor("   ");
+
+    expect(screen.getByText("Enter a city name to search.")).toBeInTheDocument();
+    expect(getSpy).not.toHaveBeenCalled();
+  });
+
+  it("[AC-005] displays the city, temperature, feels-like, humidity, wind and a condition icon with description", async () => {
+    mockApi();
+
+    render(<Screen />);
+    await searchFor("Lisbon");
+    const result = await screen.findByText("Lisbon");
+    await act(async () => {
+      fireEvent.click(result);
+    });
+
+    await waitFor(() =>
+      expect(api.GET).toHaveBeenCalledWith("/api/weather", {
+        params: { query: { lat: 38.7, lon: -9.1 } },
+      }),
+    );
+
+    expect(await screen.findByText("16°C")).toBeInTheDocument();
+    expect(screen.getByText("15°C")).toBeInTheDocument();
+    expect(screen.getByText("62%")).toBeInTheDocument();
+    expect(screen.getByText("14 km/h")).toBeInTheDocument();
+    expect(screen.getByText("Partly cloudy")).toBeInTheDocument();
+    const icon = screen.getByAltText("Partly cloudy") as HTMLImageElement;
+    expect(icon.src).toContain("02d");
+  });
+
+  it("[AC-006] shows temperature and feels-like in the active unit when the unit toggle changes", async () => {
+    mockApi();
+
+    render(<Screen />);
+    await searchFor("Lisbon");
+    const result = await screen.findByText("Lisbon");
+    await act(async () => {
+      fireEvent.click(result);
+    });
+
+    expect(await screen.findByText("16°C")).toBeInTheDocument();
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "°F" }));
+    });
+
+    expect(screen.getByText("61°F")).toBeInTheDocument();
+    expect(screen.getByText("59°F")).toBeInTheDocument();
+    expect(screen.getByText("9 mph")).toBeInTheDocument();
+    expect(screen.queryByText("16°C")).not.toBeInTheDocument();
+  });
+
+  it("[AC-007] shows a retry-capable error message and no blank or misleading values when the weather request fails", async () => {
+    const getSpy = mockApi({
+      weatherImpl: async () => ({ data: undefined, error: { detail: "upstream failure" } }),
+    });
+
+    render(<Screen />);
+    await searchFor("Lisbon");
+    const result = await screen.findByText("Lisbon");
+    await act(async () => {
+      fireEvent.click(result);
+    });
+
+    expect(
+      await screen.findByText("We could not load the current weather. Please try again."),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("16°C")).not.toBeInTheDocument();
+    expect(screen.queryByText("Partly cloudy")).not.toBeInTheDocument();
+
+    const callsBeforeRetry = getSpy.mock.calls.length;
+    const retryButton = screen.getByRole("button", { name: "Retry" });
+    await act(async () => {
+      fireEvent.click(retryButton);
+    });
+
+    expect(getSpy.mock.calls.length).toBeGreaterThan(callsBeforeRetry);
+    expect(getSpy).toHaveBeenLastCalledWith("/api/weather", {
+      params: { query: { lat: 38.7, lon: -9.1 } },
+    });
+  });
+});
