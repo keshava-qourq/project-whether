@@ -3,6 +3,15 @@
 > Maintained by QuorQ AI SDLC. Text between `sdlc:auto` markers is regenerated; anything outside them is yours and is kept.
 
 <!-- sdlc:auto:start releases -->
+## 3ad0f7f1dbb6 — 2026-12-10
+
+**Commit:** `3ad0f7f`
+
+**Delivered:**
+- US-008: Show local weather on load via geolocation
+- US-010: Use the app responsively on mobile and desktop
+- US-012: Understand how to use the app
+
 ## 23d12a11f6d9 — 2026-12-10
 
 **Commit:** `23d12a1`
