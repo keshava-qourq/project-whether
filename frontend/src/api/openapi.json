@@ -104,6 +104,12 @@
           },
           "422": {
             "description": "Enter a city name of at least two characters."
+          },
+          "502": {
+            "description": "Could not retrieve weather data right now. Please try again."
+          },
+          "503": {
+            "description": "The weather service is not configured. Please try again later."
           }
         }
       }
@@ -147,7 +153,73 @@
             }
           },
           "502": {
-            "description": "Could not retrieve current weather right now. Please try again."
+            "description": "Could not retrieve weather data right now. Please try again."
+          },
+          "429": {
+            "description": "Too many requests right now. Please try again shortly."
+          },
+          "503": {
+            "description": "The weather service is not configured. Please try again later."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/forecast": {
+      "get": {
+        "tags": [
+          "Forecast"
+        ],
+        "summary": "Forecast",
+        "operationId": "forecast_api_forecast_get",
+        "parameters": [
+          {
+            "name": "lat",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "title": "Lat"
+            }
+          },
+          {
+            "name": "lon",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "title": "Lon"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ForecastResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Could not retrieve weather data right now. Please try again."
+          },
+          "429": {
+            "description": "Too many requests right now. Please try again shortly."
+          },
+          "503": {
+            "description": "The weather service is not configured. Please try again later."
           },
           "422": {
             "description": "Validation Error",
@@ -251,6 +323,84 @@
         ],
         "title": "CurrentWeatherResponse",
         "description": "Current conditions for one set of coordinates, in a base unit the client converts.\n\nTemperature and feels-like are degrees Celsius; wind speed is kilometres per hour."
+      },
+      "ForecastDay": {
+        "properties": {
+          "day": {
+            "type": "string",
+            "title": "Day"
+          },
+          "conditionIcon": {
+            "type": "string",
+            "title": "Conditionicon"
+          },
+          "highC": {
+            "type": "number",
+            "title": "Highc"
+          },
+          "lowC": {
+            "type": "number",
+            "title": "Lowc"
+          }
+        },
+        "type": "object",
+        "required": [
+          "day",
+          "conditionIcon",
+          "highC",
+          "lowC"
+        ],
+        "title": "ForecastDay",
+        "description": "One day of the 5-day daily forecast."
+      },
+      "ForecastHour": {
+        "properties": {
+          "time": {
+            "type": "string",
+            "title": "Time"
+          },
+          "conditionIcon": {
+            "type": "string",
+            "title": "Conditionicon"
+          },
+          "temperatureC": {
+            "type": "number",
+            "title": "Temperaturec"
+          }
+        },
+        "type": "object",
+        "required": [
+          "time",
+          "conditionIcon",
+          "temperatureC"
+        ],
+        "title": "ForecastHour",
+        "description": "One hour of the 24-hour hourly forecast."
+      },
+      "ForecastResponse": {
+        "properties": {
+          "daily": {
+            "items": {
+              "$ref": "#/components/schemas/ForecastDay"
+            },
+            "type": "array",
+            "title": "Daily"
+          },
+          "hourly": {
+            "items": {
+              "$ref": "#/components/schemas/ForecastHour"
+            },
+            "type": "array",
+            "title": "Hourly"
+          }
+        },
+        "type": "object",
+        "required": [
+          "daily",
+          "hourly"
+        ],
+        "title": "ForecastResponse",
+        "description": "The 5-day daily forecast and the 24-hour hourly forecast for one location."
       },
       "GeocodeLocation": {
         "properties": {

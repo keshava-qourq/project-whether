@@ -72,6 +72,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/forecast": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Forecast */
+        get: operations["forecast_api_forecast_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -126,6 +143,42 @@ export interface components {
             conditionIcon: string;
             /** Conditiondescription */
             conditionDescription: string;
+        };
+        /**
+         * ForecastDay
+         * @description One day of the 5-day daily forecast.
+         */
+        ForecastDay: {
+            /** Day */
+            day: string;
+            /** Conditionicon */
+            conditionIcon: string;
+            /** Highc */
+            highC: number;
+            /** Lowc */
+            lowC: number;
+        };
+        /**
+         * ForecastHour
+         * @description One hour of the 24-hour hourly forecast.
+         */
+        ForecastHour: {
+            /** Time */
+            time: string;
+            /** Conditionicon */
+            conditionIcon: string;
+            /** Temperaturec */
+            temperatureC: number;
+        };
+        /**
+         * ForecastResponse
+         * @description The 5-day daily forecast and the 24-hour hourly forecast for one location.
+         */
+        ForecastResponse: {
+            /** Daily */
+            daily: components["schemas"]["ForecastDay"][];
+            /** Hourly */
+            hourly: components["schemas"]["ForecastHour"][];
         };
         /**
          * GeocodeLocation
@@ -263,6 +316,20 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Could not retrieve weather data right now. Please try again. */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The weather service is not configured. Please try again later. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     weather_api_weather_get: {
@@ -295,8 +362,75 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
-            /** @description Could not retrieve current weather right now. Please try again. */
+            /** @description Too many requests right now. Please try again shortly. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Could not retrieve weather data right now. Please try again. */
             502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The weather service is not configured. Please try again later. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    forecast_api_forecast_get: {
+        parameters: {
+            query: {
+                lat: number;
+                lon: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForecastResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too many requests right now. Please try again shortly. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Could not retrieve weather data right now. Please try again. */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The weather service is not configured. Please try again later. */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

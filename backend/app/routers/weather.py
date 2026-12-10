@@ -1,11 +1,11 @@
 """GET /api/weather: current conditions for a pair of coordinates.
 
-Stub only: the provider call and error handling are implemented in a later step.
+Stub only: the provider call, caching and error handling are implemented in a later step.
 """
 
 from fastapi import APIRouter, Query
 
-from app.errors import WEATHER_PROVIDER_UNAVAILABLE
+from app.errors import PROVIDER_NOT_CONFIGURED, PROVIDER_RATE_LIMITED, PROVIDER_UNAVAILABLE
 from app.schemas import CurrentWeatherResponse
 
 router = APIRouter(prefix="/api", tags=["Weather"])
@@ -14,7 +14,9 @@ router = APIRouter(prefix="/api", tags=["Weather"])
 @router.get(
     "/weather",
     responses={
-        WEATHER_PROVIDER_UNAVAILABLE[0]: {"description": WEATHER_PROVIDER_UNAVAILABLE[1]},
+        PROVIDER_UNAVAILABLE[0]: {"description": PROVIDER_UNAVAILABLE[1]},
+        PROVIDER_RATE_LIMITED[0]: {"description": PROVIDER_RATE_LIMITED[1]},
+        PROVIDER_NOT_CONFIGURED[0]: {"description": PROVIDER_NOT_CONFIGURED[1]},
     },
 )
 def weather(

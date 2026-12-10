@@ -17,7 +17,7 @@ from sqlalchemy import inspect
 
 from app import auth
 from app.database import DATABASE_URL, engine
-from app.routers import geocode, weather
+from app.routers import forecast, geocode, weather
 from app.seed import seed_from_env
 from app.services import configured_services
 
@@ -86,6 +86,7 @@ app.add_middleware(
 app.include_router(auth.router)
 app.include_router(geocode.router)
 app.include_router(weather.router)
+app.include_router(forecast.router)
 
 
 @app.get("/health")
