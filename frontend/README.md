@@ -3,6 +3,7 @@
 Build a weather web app.
 
 Features:
+
 - Search a city and show current weather (temperature, feels like, humidity, wind, condition icon).
 - Show a 5-day forecast and a 24-hour hourly forecast.
 - Switch between °C and °F.

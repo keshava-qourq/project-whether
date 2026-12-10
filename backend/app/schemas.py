@@ -30,3 +30,17 @@ class UserRead(ApiModel):
     id: str
     email: str
     role: str
+
+
+class GeocodeLocation(ApiModel):
+    """One matching place returned by the provider's geocoding service."""
+
+    city: str
+    region: str | None = None
+    country: str
+    lat: float
+    lon: float
+
+
+class GeocodeResponse(ApiModel):
+    locations: list[GeocodeLocation]
