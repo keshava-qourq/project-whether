@@ -47,24 +47,23 @@ const TOPICS = [
   },
 ];
 
-const ENV_LINES = [
-  "# server/.env",
-  "OPENWEATHER_API_KEY=<your-openweather-api-key>",
-  "PORT=8080",
-  "WEATHER_CACHE_TTL=300",
-];
+const ENV_LINES = ["# backend/.env", "OPENWEATHERMAP_API_KEY=<your-openweathermap-api-key>"];
 
 const RUN_STEPS = [
-  { id: 1, text: "Install dependencies with npm install in the project root.", cmd: "npm install" },
+  {
+    id: 1,
+    text: "Copy the example env file and paste your provider key into it.",
+    cmd: "cp .env.example backend/.env",
+  },
   {
     id: 2,
-    text: "Copy the example env file and paste your provider key into it.",
-    cmd: "cp server/.env.example server/.env",
+    text: "Install the backend dependencies and start the API.",
+    cmd: "pip install -r requirements.txt && uvicorn app.main:app --reload",
   },
   {
     id: 3,
-    text: "Start the API and the web app together on http://localhost:5173.",
-    cmd: "npm run dev",
+    text: "In another terminal, install the frontend dependencies and start the app.",
+    cmd: "cd frontend && npm install && npm run dev",
   },
 ];
 
@@ -481,7 +480,7 @@ export default function Screen() {
                     style={{ fontSize: "12px", color: muted }}
                   >
                     <AlertCircle size={14} aria-hidden="true" className="mt-0.5 shrink-0" />
-                    Keep server/.env out of version control. If the key is missing the server stops
+                    Keep backend/.env out of version control. If the key is missing the server stops
                     with a configuration error rather than calling the provider without one.
                   </p>
 
@@ -566,8 +565,8 @@ export default function Screen() {
                           className="mt-2"
                           style={{ fontSize: "12px", lineHeight: 1.6, color: muted }}
                         >
-                          The server answered, but OPENWEATHER_API_KEY is unset, so geocoding,
-                          weather and forecast all return 503. Add the key to server/.env, restart,
+                          The server answered, but OPENWEATHERMAP_API_KEY is unset, so geocoding,
+                          weather and forecast all return 503. Add the key to backend/.env, restart,
                           then check again.
                         </p>
                       </div>
