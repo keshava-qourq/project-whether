@@ -2,12 +2,21 @@ import * as React from "react";
 
 import { api } from "@/api/client";
 import {
+  addFavorite,
+  isFavorite,
+  loadFavorites,
+  removeFavorite,
+  type FavoriteCity,
+} from "@/lib/favorites";
+import { formatTemp, formatWind, initialUnit, saveUnit, type Unit } from "@/lib/temperature";
+import {
   Button,
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
+  Empty,
   Input,
   Label,
 } from "@/lib/ui";
@@ -32,7 +41,9 @@ function locationKey(location: Location, index: number): string {
   return `${location.city}-${location.region ?? ""}-${location.country}-${index}`;
 }
 
-type Unit = "C" | "F";
+function favoriteItemKey(location: FavoriteCity): string {
+  return `${location.city}-${location.region ?? ""}-${location.country}-${location.lat}-${location.lon}`;
+}
 
 type CurrentWeather = {
   city: string;
@@ -50,26 +61,36 @@ type WeatherState =
   | { mode: "error" }
   | { mode: "success"; data: CurrentWeather };
 
-function toFahrenheit(celsius: number): number {
-  return celsius * 1.8 + 32;
-}
+type ForecastDay = {
+  day: string;
+  icon: string;
+  high: number;
+  low: number;
+};
 
-function formatTemp(celsius: number, unit: Unit): string {
-  const value = unit === "F" ? toFahrenheit(celsius) : celsius;
-  return `${Math.round(value)}°${unit}`;
-}
+type ForecastHour = {
+  time: string;
+  icon: string;
+  temp: number;
+};
 
-function formatWind(kph: number, unit: Unit): string {
-  return unit === "F" ? `${Math.round(kph * 0.621371)} mph` : `${Math.round(kph)} km/h`;
-}
+type ForecastState =
+  | { mode: "idle" }
+  | { mode: "loading" }
+  | { mode: "error" }
+  | { mode: "success"; days: ForecastDay[]; hours: ForecastHour[] };
 
 // Weather: search for a city by name and view the current weather for the match you pick.
 export default function Screen() {
   const [query, setQuery] = React.useState("");
   const [search, setSearch] = React.useState<SearchState>({ mode: "idle" });
   const [selected, setSelected] = React.useState<Location | null>(null);
-  const [unit, setUnit] = React.useState<Unit>("C");
+  const [unit, setUnit] = React.useState<Unit>(() => initialUnit());
   const [weather, setWeather] = React.useState<WeatherState>({ mode: "idle" });
+  const [forecast, setForecast] = React.useState<ForecastState>({ mode: "idle" });
+  const [favorited, setFavorited] = React.useState(false);
+  // AC-021: restore the favorites list from browser-local storage when the app loads.
+  const [favorites, setFavorites] = React.useState<FavoriteCity[]>(() => loadFavorites());
 
   const loadWeather = React.useCallback(async (location: Location) => {
     setWeather({ mode: "loading" });
@@ -94,6 +115,31 @@ export default function Screen() {
     });
   }, []);
 
+  const loadForecast = React.useCallback(async (location: Location) => {
+    setForecast({ mode: "loading" });
+    const { data, error } = await api.GET("/api/forecast", {
+      params: { query: { lat: location.lat, lon: location.lon } },
+    });
+    if (error || !data || !("daily" in data)) {
+      setForecast({ mode: "error" });
+      return;
+    }
+    setForecast({
+      mode: "success",
+      days: data.daily.map((day) => ({
+        day: day.day,
+        icon: day.icon,
+        high: day.high,
+        low: day.low,
+      })),
+      hours: data.hourly.map((hour) => ({
+        time: hour.time,
+        icon: hour.icon,
+        temp: hour.temp,
+      })),
+    });
+  }, []);
+
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const trimmed = query.trim();
@@ -115,15 +161,90 @@ export default function Screen() {
     setSearch({ mode: "results", locations: data.locations });
   };
 
+  const chooseUnit = (next: Unit) => {
+    setUnit(next);
+    saveUnit(next);
+  };
+
   const choose = (location: Location) => {
     setSelected(location);
     setSearch({ mode: "idle" });
+    setFavorited(isFavorite(location));
     void loadWeather(location);
+    void loadForecast(location);
+  };
+
+  // AC-017: save the selected city as a favorite, in browser-local storage.
+  // AC-018: saving an already-favorited city does not create a duplicate entry.
+  const saveFavorite = () => {
+    if (!selected) return;
+    setFavorites(addFavorite(selected));
+    setFavorited(true);
+  };
+
+  // AC-019: select a saved favorite to load its current weather and forecasts.
+  const selectFavorite = (location: FavoriteCity) => {
+    choose(location);
+  };
+
+  // AC-020: remove a city from favorites and from browser-local storage.
+  const removeFavoriteCity = (location: FavoriteCity) => {
+    setFavorites(removeFavorite(location));
+    if (selected && favoriteItemKey(selected) === favoriteItemKey(location)) {
+      setFavorited(false);
+    }
   };
 
   return (
     <div className="mx-auto max-w-xl p-6">
       <Card>
+        <CardHeader>
+          <CardTitle>Favorites</CardTitle>
+          <CardDescription>Select a saved city to load its weather, or remove it.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {favorites.length === 0 ? (
+            <div data-testid="favorites-empty">
+              <Empty
+                title="No favorites yet"
+                description='Search for a city and select "Save to favorites" to add it here.'
+              />
+            </div>
+          ) : (
+            <ul className="divide-y divide-slate-100" data-testid="favorites-list">
+              {favorites.map((favorite) => {
+                const key = favoriteItemKey(favorite);
+                return (
+                  <li key={key} className="flex items-center justify-between gap-2 py-2">
+                    <button
+                      type="button"
+                      data-testid={`favorite-select-${key}`}
+                      onClick={() => selectFavorite(favorite)}
+                      className="flex-1 text-left hover:bg-slate-50"
+                    >
+                      <span className="text-sm font-medium text-slate-900">{favorite.city}</span>
+                      <span className="ml-2 text-xs text-slate-500">
+                        {[favorite.region, favorite.country].filter(Boolean).join(", ")}
+                      </span>
+                    </button>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      data-testid={`favorite-remove-${key}`}
+                      onClick={() => removeFavoriteCity(favorite)}
+                    >
+                      Remove
+                    </Button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card className="mt-6">
         <CardHeader>
           <CardTitle>Weather</CardTitle>
           <CardDescription>Search for a city to see its current weather.</CardDescription>
@@ -188,12 +309,24 @@ export default function Screen() {
           </CardHeader>
           <CardContent>
             <div className="mb-4 flex items-center gap-2">
+              <Button
+                type="button"
+                data-testid="favorite-btn"
+                variant={favorited ? "secondary" : "primary"}
+                size="sm"
+                disabled={favorited}
+                onClick={saveFavorite}
+              >
+                {favorited ? "Saved to favorites" : "Save to favorites"}
+              </Button>
+            </div>
+            <div className="mb-4 flex items-center gap-2">
               <span className="text-xs font-medium text-slate-500">Units</span>
               <Button
                 type="button"
                 variant={unit === "C" ? "primary" : "secondary"}
                 size="sm"
-                onClick={() => setUnit("C")}
+                onClick={() => chooseUnit("C")}
               >
                 °C
               </Button>
@@ -201,7 +334,7 @@ export default function Screen() {
                 type="button"
                 variant={unit === "F" ? "primary" : "secondary"}
                 size="sm"
-                onClick={() => setUnit("F")}
+                onClick={() => chooseUnit("F")}
               >
                 °F
               </Button>
@@ -255,6 +388,103 @@ export default function Screen() {
                   </dd>
                 </dl>
               </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
+
+      {selected && (
+        <Card className="mt-6">
+          <CardHeader>
+            <CardTitle>5-day forecast</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {forecast.mode === "loading" && (
+              <p className="text-sm text-slate-500">Loading forecast…</p>
+            )}
+
+            {forecast.mode === "error" && (
+              <div className="flex flex-col items-start gap-2">
+                <p className="text-sm text-red-600">
+                  We could not load the forecast. Please try again.
+                </p>
+                <Button type="button" onClick={() => void loadForecast(selected)}>
+                  Retry
+                </Button>
+              </div>
+            )}
+
+            {forecast.mode === "success" && (
+              <ul className="grid grid-cols-5 gap-2">
+                {forecast.days.map((day, index) => (
+                  <li
+                    key={`${day.day}-${index}`}
+                    className="flex flex-col items-center gap-1 rounded-md border border-slate-100 p-2 text-center"
+                  >
+                    <span className="text-xs font-medium text-slate-500">{day.day}</span>
+                    <img
+                      src={`https://openweathermap.org/img/wn/${day.icon}@2x.png`}
+                      alt={day.day}
+                      width={32}
+                      height={32}
+                    />
+                    <span className="text-sm font-medium text-slate-900">
+                      {formatTemp(day.high, unit)}
+                    </span>
+                    <span className="text-xs text-slate-500">{formatTemp(day.low, unit)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </CardContent>
+        </Card>
+      )}
+
+      {selected && (
+        <Card className="mt-6">
+          <CardHeader>
+            <CardTitle>24-hour forecast</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {forecast.mode === "loading" && (
+              <p className="text-sm text-slate-500">Loading hourly forecast…</p>
+            )}
+
+            {forecast.mode === "error" && (
+              <div className="flex flex-col items-start gap-2">
+                <p className="text-sm text-red-600">
+                  We could not load the hourly forecast. Please try again.
+                </p>
+                <Button type="button" onClick={() => void loadForecast(selected)}>
+                  Retry
+                </Button>
+              </div>
+            )}
+
+            {forecast.mode === "success" && (
+              <ul
+                className="flex gap-3 overflow-x-auto pb-2"
+                style={{ scrollSnapType: "x proximity" }}
+              >
+                {forecast.hours.map((hour, index) => (
+                  <li
+                    key={`${hour.time}-${index}`}
+                    className="flex min-w-[64px] flex-shrink-0 flex-col items-center gap-1 rounded-md border border-slate-100 p-2 text-center"
+                    style={{ scrollSnapAlign: "start" }}
+                  >
+                    <span className="text-xs font-medium text-slate-500">{hour.time}</span>
+                    <img
+                      src={`https://openweathermap.org/img/wn/${hour.icon}@2x.png`}
+                      alt={hour.time}
+                      width={32}
+                      height={32}
+                    />
+                    <span className="text-sm font-medium text-slate-900">
+                      {formatTemp(hour.temp, unit)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
             )}
           </CardContent>
         </Card>

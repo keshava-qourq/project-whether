@@ -6,6 +6,8 @@ turns provider failures into WeatherProviderError (AC-028, NFR-004) rather
 than letting a provider exception, its URL or the API key reach a response.
 """
 
+from datetime import datetime, timedelta
+
 import httpx
 
 from app.schemas import ForecastDay, ForecastHour, ForecastResponse, WeatherResponse
@@ -140,16 +142,31 @@ def _build_daily(entries: list[dict], limit: int = 5) -> list[ForecastDay]:
 
 
 def _build_hourly(entries: list[dict], hours: int = 24, step_hours: int = 3) -> list[ForecastHour]:
-    """The next `hours` hours from the provider's 3-hour-step list."""
-    count = hours // step_hours
+    """The next `hours` hours, one entry per hour (AC-011, AC-012).
+
+    OpenWeatherMap's 5-day forecast reports one reading every `step_hours`
+    hours; this interpolates between consecutive readings so the response is
+    one contiguous, gap-free, duplicate-free sequence of `hours` consecutive
+    hours, as the frontend needs to let a user scroll or page through the
+    full day (AC-012), rather than the provider's own coarser step. Every
+    temperature stays in the provider's base unit (AC-013): the frontend
+    converts to the active display unit.
+    """
+    if not entries:
+        return []
+    base_time = datetime.strptime(str(entries[0]["dt_txt"]), "%Y-%m-%d %H:%M:%S")
+    last_index = len(entries) - 1
     hourly = []
-    for entry in entries[:count]:
-        _, _, time_part = str(entry.get("dt_txt", "")).partition(" ")
+    for offset in range(hours):
+        index = min(offset // step_hours, last_index)
+        next_index = min(index + 1, last_index)
+        fraction = (offset % step_hours) / step_hours
+        temp_start = entries[index]["main"]["temp"]
+        temp_end = entries[next_index]["main"]["temp"]
+        temp = temp_start + (temp_end - temp_start) * fraction
+        icon = (entries[index].get("weather") or [{}])[0].get("icon", "")
+        hour_time = base_time + timedelta(hours=offset)
         hourly.append(
-            ForecastHour(
-                time=time_part[:5],
-                icon=(entry.get("weather") or [{}])[0].get("icon", ""),
-                temp=entry["main"]["temp"],
-            )
+            ForecastHour(time=hour_time.strftime("%H:%M"), icon=icon, temp=round(temp, 1))
         )
     return hourly
