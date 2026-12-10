@@ -56,3 +56,27 @@ class WeatherResponse(ApiModel):
     wind_speed: float
     condition_icon: str
     condition_description: str
+
+
+class ForecastDay(ApiModel):
+    """One day of the 5-day daily forecast."""
+
+    day: str
+    icon: str
+    high: float
+    low: float
+
+
+class ForecastHour(ApiModel):
+    """One hour of the 24-hour hourly forecast."""
+
+    time: str
+    icon: str
+    temp: float
+
+
+class ForecastResponse(ApiModel):
+    """The 5-day daily forecast and the 24-hour hourly forecast for a pair of coordinates."""
+
+    daily: list[ForecastDay]
+    hourly: list[ForecastHour]

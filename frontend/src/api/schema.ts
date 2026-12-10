@@ -72,6 +72,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/forecast": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Forecast */
+        get: operations["forecast_api_forecast_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -81,7 +98,9 @@ export interface paths {
         };
         /**
          * Health
-         * @description Liveness probe, and the only route here that is not a stub.
+         * @description Liveness probe. Also reports whether the weather provider's API key is
+         *     configured (AC-029), so a missing key surfaces here before any request to
+         *     GET /api/weather or GET /api/forecast would have to fail to reveal it.
          */
         get: operations["health_health_get"];
         put?: never;
@@ -104,6 +123,42 @@ export interface components {
             email: string;
             /** Role */
             role: string;
+        };
+        /**
+         * ForecastDay
+         * @description One day of the 5-day daily forecast.
+         */
+        ForecastDay: {
+            /** Day */
+            day: string;
+            /** Icon */
+            icon: string;
+            /** High */
+            high: number;
+            /** Low */
+            low: number;
+        };
+        /**
+         * ForecastHour
+         * @description One hour of the 24-hour hourly forecast.
+         */
+        ForecastHour: {
+            /** Time */
+            time: string;
+            /** Icon */
+            icon: string;
+            /** Temp */
+            temp: number;
+        };
+        /**
+         * ForecastResponse
+         * @description The 5-day daily forecast and the 24-hour hourly forecast for a pair of coordinates.
+         */
+        ForecastResponse: {
+            /** Daily */
+            daily: components["schemas"]["ForecastDay"][];
+            /** Hourly */
+            hourly: components["schemas"]["ForecastHour"][];
         };
         /**
          * GeocodeLocation
@@ -311,6 +366,59 @@ export interface operations {
             };
             /** @description The weather service could not be reached. Try again shortly. */
             502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The weather service is not configured. Contact the operator. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    forecast_api_forecast_get: {
+        parameters: {
+            query: {
+                lat: number;
+                lon: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForecastResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The forecast service could not be reached. Try again shortly. */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The forecast service is not configured. Contact the operator. */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

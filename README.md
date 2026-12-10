@@ -44,11 +44,19 @@ matching locations via OpenWeatherMap's geocoding service. Set
 `OPENWEATHERMAP_API_KEY` (see `.env.example`) for this endpoint to reach the
 provider.
 
-### Current weather (GET /api/weather)
+### Current weather and forecast (GET /api/weather, GET /api/forecast)
 
 Returns current conditions (temperature, feels-like, humidity, wind, condition
-icon code and English description) for a pair of coordinates (`lat`, `lon`),
-in a base unit (Celsius, km/h) for client-side conversion. Set
-`OPENWEATHERMAP_API_KEY` (see `.env.example`) for this endpoint to reach the
-provider; when it is missing, unreachable, or times out, the endpoint returns
-a 502 with a clear error message instead of blank or partial data.
+icon code and English description), and the 5-day daily forecast and 24-hour
+hourly forecast, for a pair of coordinates (`lat`, `lon`), in a base unit
+(Celsius, km/h) for client-side conversion. Each endpoint caches a location's
+response for a short period, so repeated requests for the same city share one
+provider call. Set `OPENWEATHERMAP_API_KEY` (see `.env.example`) for these
+endpoints to reach the provider:
+
+- If the key is missing or not configured, both endpoints return a 503
+  configuration error instead of calling the provider with no key, and
+  `GET /health` reports `weatherApiKeyConfigured: false`.
+- If the provider is unreachable, times out, rate-limits or errors, both
+  endpoints return a 502 with a clear, generic message, never the key or an
+  internal detail; each endpoint fails independently of the other.

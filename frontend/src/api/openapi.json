@@ -163,6 +163,66 @@
           "502": {
             "description": "The weather service could not be reached. Try again shortly."
           },
+          "503": {
+            "description": "The weather service is not configured. Contact the operator."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/forecast": {
+      "get": {
+        "tags": [
+          "Weather"
+        ],
+        "summary": "Forecast",
+        "operationId": "forecast_api_forecast_get",
+        "parameters": [
+          {
+            "name": "lat",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "title": "Lat"
+            }
+          },
+          {
+            "name": "lon",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "title": "Lon"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ForecastResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The forecast service could not be reached. Try again shortly."
+          },
+          "503": {
+            "description": "The forecast service is not configured. Contact the operator."
+          },
           "422": {
             "description": "Validation Error",
             "content": {
@@ -179,7 +239,7 @@
     "/health": {
       "get": {
         "summary": "Health",
-        "description": "Liveness probe, and the only route here that is not a stub.",
+        "description": "Liveness probe. Also reports whether the weather provider's API key is\nconfigured (AC-029), so a missing key surfaces here before any request to\nGET /api/weather or GET /api/forecast would have to fail to reveal it.",
         "operationId": "health_health_get",
         "responses": {
           "200": {
@@ -221,6 +281,84 @@
           "role"
         ],
         "title": "CurrentUser"
+      },
+      "ForecastDay": {
+        "properties": {
+          "day": {
+            "type": "string",
+            "title": "Day"
+          },
+          "icon": {
+            "type": "string",
+            "title": "Icon"
+          },
+          "high": {
+            "type": "number",
+            "title": "High"
+          },
+          "low": {
+            "type": "number",
+            "title": "Low"
+          }
+        },
+        "type": "object",
+        "required": [
+          "day",
+          "icon",
+          "high",
+          "low"
+        ],
+        "title": "ForecastDay",
+        "description": "One day of the 5-day daily forecast."
+      },
+      "ForecastHour": {
+        "properties": {
+          "time": {
+            "type": "string",
+            "title": "Time"
+          },
+          "icon": {
+            "type": "string",
+            "title": "Icon"
+          },
+          "temp": {
+            "type": "number",
+            "title": "Temp"
+          }
+        },
+        "type": "object",
+        "required": [
+          "time",
+          "icon",
+          "temp"
+        ],
+        "title": "ForecastHour",
+        "description": "One hour of the 24-hour hourly forecast."
+      },
+      "ForecastResponse": {
+        "properties": {
+          "daily": {
+            "items": {
+              "$ref": "#/components/schemas/ForecastDay"
+            },
+            "type": "array",
+            "title": "Daily"
+          },
+          "hourly": {
+            "items": {
+              "$ref": "#/components/schemas/ForecastHour"
+            },
+            "type": "array",
+            "title": "Hourly"
+          }
+        },
+        "type": "object",
+        "required": [
+          "daily",
+          "hourly"
+        ],
+        "title": "ForecastResponse",
+        "description": "The 5-day daily forecast and the 24-hour hourly forecast for a pair of coordinates."
       },
       "GeocodeLocation": {
         "properties": {

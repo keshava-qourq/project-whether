@@ -52,3 +52,12 @@ def test_tc029_geocode_lookup_rejects_a_whitespace_only_query(client: TestClient
 
     assert response.status_code == 400
     assert "locations" not in response.json()
+
+
+def test_tc005_geocode_rejects_a_query_that_is_too_short(client: TestClient) -> None:
+    """US-009, AC-027: a single non-whitespace character is rejected before any
+    provider data could be returned, with no location results."""
+    response = client.get("/api/geocode", params={"q": "a"})
+
+    assert response.status_code == 400
+    assert "locations" not in response.json()

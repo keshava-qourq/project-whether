@@ -22,3 +22,17 @@ WEATHER_PROVIDER_ERROR = (
     status.HTTP_502_BAD_GATEWAY,
     "The weather service could not be reached. Try again shortly.",
 )
+WEATHER_CONFIG_ERROR = (
+    status.HTTP_503_SERVICE_UNAVAILABLE,
+    "The weather service is not configured. Contact the operator.",
+)
+
+# Forecast endpoint (GET /api/forecast)
+FORECAST_PROVIDER_ERROR = (
+    status.HTTP_502_BAD_GATEWAY,
+    "The forecast service could not be reached. Try again shortly.",
+)
+FORECAST_CONFIG_ERROR = (
+    status.HTTP_503_SERVICE_UNAVAILABLE,
+    "The forecast service is not configured. Contact the operator.",
+)
