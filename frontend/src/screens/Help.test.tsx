@@ -17,6 +17,48 @@ function openSetupTab() {
 }
 
 describe("Help & Setup screen", () => {
+  it("[AC-035] explains how to search for a city", () => {
+    renderScreen();
+
+    expect(screen.getByText("Find a city")).toBeTruthy();
+    expect(
+      screen.getByText(/Type at least two letters in the search box on the Weather screen/),
+    ).toBeTruthy();
+  });
+
+  it("[AC-035] explains how to switch between °C and °F", () => {
+    renderScreen();
+
+    expect(screen.getByText("Switch between °C and °F")).toBeTruthy();
+    expect(
+      screen.getByText(/It changes the current temperature, feels-like, the 5-day highs and lows/),
+    ).toBeTruthy();
+  });
+
+  it("[AC-035] explains how to save and reopen a favorite city", () => {
+    renderScreen();
+
+    expect(screen.getByText("Save and reopen a city")).toBeTruthy();
+    expect(
+      screen.getByText(/Choose Save city on the current weather card to add it to Favorites/),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(/Pick a favorite to load its current weather and both forecasts/),
+    ).toBeTruthy();
+  });
+
+  it("[AC-035] explains that favorites and unit preference are stored only in the browser and do not sync across devices", () => {
+    renderScreen();
+
+    expect(screen.getByText("Where your favorites and unit live")).toBeTruthy();
+    expect(
+      screen.getByText(/Both are kept in this browser's local storage and nowhere else/),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(/There is no account and no sync, so a second laptop or a private window/),
+    ).toBeTruthy();
+  });
+
   it("[AC-033] shows the documented provider API key environment variable as a placeholder", () => {
     renderScreen();
     openSetupTab();
