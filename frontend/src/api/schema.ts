@@ -55,6 +55,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/weather": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Weather */
+        get: operations["weather_api_weather_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -87,6 +104,28 @@ export interface components {
             email: string;
             /** Role */
             role: string;
+        };
+        /**
+         * CurrentWeatherResponse
+         * @description Current conditions for one set of coordinates, in a base unit the client converts.
+         *
+         *     Temperature and feels-like are degrees Celsius; wind speed is kilometres per hour.
+         */
+        CurrentWeatherResponse: {
+            /** City */
+            city: string;
+            /** Temperaturec */
+            temperatureC: number;
+            /** Feelslikec */
+            feelsLikeC: number;
+            /** Humiditypercent */
+            humidityPercent: number;
+            /** Windspeedkph */
+            windSpeedKph: number;
+            /** Conditionicon */
+            conditionIcon: string;
+            /** Conditiondescription */
+            conditionDescription: string;
         };
         /**
          * GeocodeLocation
@@ -219,6 +258,45 @@ export interface operations {
             };
             /** @description Enter a city name of at least two characters. */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    weather_api_weather_get: {
+        parameters: {
+            query: {
+                lat: number;
+                lon: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CurrentWeatherResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Could not retrieve current weather right now. Please try again. */
+            502: {
                 headers: {
                     [name: string]: unknown;
                 };

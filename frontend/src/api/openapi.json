@@ -108,6 +108,60 @@
         }
       }
     },
+    "/api/weather": {
+      "get": {
+        "tags": [
+          "Weather"
+        ],
+        "summary": "Weather",
+        "operationId": "weather_api_weather_get",
+        "parameters": [
+          {
+            "name": "lat",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "title": "Lat"
+            }
+          },
+          {
+            "name": "lon",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "title": "Lon"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CurrentWeatherResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Could not retrieve current weather right now. Please try again."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/health": {
       "get": {
         "summary": "Health",
@@ -153,6 +207,50 @@
           "role"
         ],
         "title": "CurrentUser"
+      },
+      "CurrentWeatherResponse": {
+        "properties": {
+          "city": {
+            "type": "string",
+            "title": "City"
+          },
+          "temperatureC": {
+            "type": "number",
+            "title": "Temperaturec"
+          },
+          "feelsLikeC": {
+            "type": "number",
+            "title": "Feelslikec"
+          },
+          "humidityPercent": {
+            "type": "number",
+            "title": "Humiditypercent"
+          },
+          "windSpeedKph": {
+            "type": "number",
+            "title": "Windspeedkph"
+          },
+          "conditionIcon": {
+            "type": "string",
+            "title": "Conditionicon"
+          },
+          "conditionDescription": {
+            "type": "string",
+            "title": "Conditiondescription"
+          }
+        },
+        "type": "object",
+        "required": [
+          "city",
+          "temperatureC",
+          "feelsLikeC",
+          "humidityPercent",
+          "windSpeedKph",
+          "conditionIcon",
+          "conditionDescription"
+        ],
+        "title": "CurrentWeatherResponse",
+        "description": "Current conditions for one set of coordinates, in a base unit the client converts.\n\nTemperature and feels-like are degrees Celsius; wind speed is kilometres per hour."
       },
       "GeocodeLocation": {
         "properties": {
