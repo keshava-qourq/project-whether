@@ -1,6 +1,7 @@
 import * as React from "react";
 
 import { api } from "@/api/client";
+import { addFavorite, isFavorite } from "@/lib/favorites";
 import { formatTemp, formatWind, initialUnit, saveUnit, type Unit } from "@/lib/temperature";
 import {
   Button,
@@ -76,6 +77,7 @@ export default function Screen() {
   const [unit, setUnit] = React.useState<Unit>(() => initialUnit());
   const [weather, setWeather] = React.useState<WeatherState>({ mode: "idle" });
   const [forecast, setForecast] = React.useState<ForecastState>({ mode: "idle" });
+  const [favorited, setFavorited] = React.useState(false);
 
   const loadWeather = React.useCallback(async (location: Location) => {
     setWeather({ mode: "loading" });
@@ -154,8 +156,17 @@ export default function Screen() {
   const choose = (location: Location) => {
     setSelected(location);
     setSearch({ mode: "idle" });
+    setFavorited(isFavorite(location));
     void loadWeather(location);
     void loadForecast(location);
+  };
+
+  // AC-017: save the selected city as a favorite, in browser-local storage.
+  // AC-018: saving an already-favorited city does not create a duplicate entry.
+  const saveFavorite = () => {
+    if (!selected) return;
+    addFavorite(selected);
+    setFavorited(true);
   };
 
   return (
@@ -224,6 +235,18 @@ export default function Screen() {
             </CardDescription>
           </CardHeader>
           <CardContent>
+            <div className="mb-4 flex items-center gap-2">
+              <Button
+                type="button"
+                data-testid="favorite-btn"
+                variant={favorited ? "secondary" : "primary"}
+                size="sm"
+                disabled={favorited}
+                onClick={saveFavorite}
+              >
+                {favorited ? "Saved to favorites" : "Save to favorites"}
+              </Button>
+            </div>
             <div className="mb-4 flex items-center gap-2">
               <span className="text-xs font-medium text-slate-500">Units</span>
               <Button

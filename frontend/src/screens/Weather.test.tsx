@@ -487,4 +487,53 @@ describe("Weather screen", () => {
 
     expect(window.localStorage.getItem("weather-app:unit-preference")).toBe("F");
   });
+
+  it("[AC-017] saves the city to favorites in browser-local storage and reflects favorited state", async () => {
+    mockApi();
+
+    render(<Screen />);
+    await searchFor("Lisbon");
+    const result = await screen.findByText("Lisbon");
+    await act(async () => {
+      fireEvent.click(result);
+    });
+
+    const favoriteButton = await screen.findByTestId("favorite-btn");
+    expect(favoriteButton).toHaveTextContent("Save to favorites");
+
+    await act(async () => {
+      fireEvent.click(favoriteButton);
+    });
+
+    expect(favoriteButton).toHaveTextContent("Saved to favorites");
+    expect(favoriteButton).toBeDisabled();
+
+    const stored = JSON.parse(window.localStorage.getItem("weather-app:favorites") ?? "[]");
+    expect(stored).toHaveLength(1);
+    expect(stored[0]).toMatchObject({ city: "Lisbon", region: "Lisboa", country: "Portugal" });
+  });
+
+  it("[AC-018] does not create a duplicate entry when the same city is saved again", async () => {
+    window.localStorage.setItem(
+      "weather-app:favorites",
+      JSON.stringify([
+        { city: "Lisbon", region: "Lisboa", country: "Portugal", lat: 38.7, lon: -9.1 },
+      ]),
+    );
+    mockApi();
+
+    render(<Screen />);
+    await searchFor("Lisbon");
+    const result = await screen.findByText("Lisbon");
+    await act(async () => {
+      fireEvent.click(result);
+    });
+
+    const favoriteButton = await screen.findByTestId("favorite-btn");
+    expect(favoriteButton).toHaveTextContent("Saved to favorites");
+    expect(favoriteButton).toBeDisabled();
+
+    const stored = JSON.parse(window.localStorage.getItem("weather-app:favorites") ?? "[]");
+    expect(stored).toHaveLength(1);
+  });
 });
