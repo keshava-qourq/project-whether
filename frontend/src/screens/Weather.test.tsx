@@ -97,6 +97,7 @@ describe("Weather screen", () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+    delete (window.navigator as { geolocation?: unknown }).geolocation;
   });
 
   it("[AC-001] queries the provider and shows matching locations with enough detail to disambiguate", async () => {
@@ -617,5 +618,63 @@ describe("Weather screen", () => {
       screen.getByText('Search for a city and select "Save to favorites" to add it here.'),
     ).toBeInTheDocument();
     expect(screen.queryByTestId("favorites-list")).not.toBeInTheDocument();
+  });
+
+  it("[AC-023] requests geolocation on load and shows weather for the detected location when granted", async () => {
+    mockApi();
+    const getCurrentPosition = vi.fn((success: (position: unknown) => void) => {
+      success({ coords: { latitude: 38.7, longitude: -9.1 } });
+    });
+    Object.defineProperty(window.navigator, "geolocation", {
+      value: { getCurrentPosition },
+      configurable: true,
+    });
+
+    render(<Screen />);
+
+    expect(getCurrentPosition).toHaveBeenCalled();
+    await waitFor(() =>
+      expect(api.GET).toHaveBeenCalledWith("/api/weather", {
+        params: { query: { lat: 38.7, lon: -9.1 } },
+      }),
+    );
+    expect(await screen.findByText("Partly cloudy")).toBeInTheDocument();
+    expect(screen.getByText("Current weather for Current location")).toBeInTheDocument();
+  });
+
+  it("[AC-024] falls back to manual city search without showing an error when permission is declined", async () => {
+    mockApi();
+    const getCurrentPosition = vi.fn(
+      (_success: (position: unknown) => void, error: (err: unknown) => void) => {
+        error({ code: 1, message: "User denied Geolocation" });
+      },
+    );
+    Object.defineProperty(window.navigator, "geolocation", {
+      value: { getCurrentPosition },
+      configurable: true,
+    });
+
+    render(<Screen />);
+
+    expect(getCurrentPosition).toHaveBeenCalled();
+    expect(screen.getByLabelText("City name")).toBeInTheDocument();
+    expect(screen.queryByText(/could not/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Current weather for/)).not.toBeInTheDocument();
+
+    await searchFor("Lisbon");
+    expect(await screen.findByText("Lisbon")).toBeInTheDocument();
+  });
+
+  it("[AC-025] remains fully usable via manual city search when geolocation is unsupported", async () => {
+    mockApi();
+    delete (window.navigator as { geolocation?: unknown }).geolocation;
+
+    render(<Screen />);
+
+    expect(screen.getByLabelText("City name")).toBeInTheDocument();
+    expect(screen.queryByText(/could not/i)).not.toBeInTheDocument();
+
+    await searchFor("Lisbon");
+    expect(await screen.findByText("Lisbon")).toBeInTheDocument();
   });
 });

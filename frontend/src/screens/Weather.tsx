@@ -8,6 +8,7 @@ import {
   removeFavorite,
   type FavoriteCity,
 } from "@/lib/favorites";
+import { requestGeolocation } from "@/lib/geolocation";
 import { formatTemp, formatWind, initialUnit, saveUnit, type Unit } from "@/lib/temperature";
 import {
   Button,
@@ -165,6 +166,30 @@ export default function Screen() {
     setUnit(next);
     saveUnit(next);
   };
+
+  // AC-023: on load, ask for geolocation permission and, if granted, show the
+  // detected location's weather and forecasts straight away.
+  // AC-024/AC-025: declined, unsupported or failed lookups are not surfaced as
+  // errors -- the search form below stays available either way.
+  React.useEffect(() => {
+    requestGeolocation((coords) => {
+      const location: Location = {
+        city: "Current location",
+        region: null,
+        country: "",
+        lat: coords.lat,
+        lon: coords.lon,
+      };
+      setSelected(location);
+      setSearch({ mode: "idle" });
+      setFavorited(isFavorite(location));
+      void loadWeather(location);
+      void loadForecast(location);
+    });
+    // Runs once on mount: requesting geolocation again on every re-render would
+    // re-prompt the user and refetch data they already have.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const choose = (location: Location) => {
     setSelected(location);
