@@ -97,6 +97,7 @@ describe("Weather screen", () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+    delete (window.navigator as { geolocation?: unknown }).geolocation;
   });
 
   it("[AC-001] queries the provider and shows matching locations with enough detail to disambiguate", async () => {
@@ -617,5 +618,149 @@ describe("Weather screen", () => {
       screen.getByText('Search for a city and select "Save to favorites" to add it here.'),
     ).toBeInTheDocument();
     expect(screen.queryByTestId("favorites-list")).not.toBeInTheDocument();
+  });
+
+  it("[AC-023] requests geolocation on load and shows weather for the detected location when granted", async () => {
+    mockApi();
+    const getCurrentPosition = vi.fn((success: (position: unknown) => void) => {
+      success({ coords: { latitude: 38.7, longitude: -9.1 } });
+    });
+    Object.defineProperty(window.navigator, "geolocation", {
+      value: { getCurrentPosition },
+      configurable: true,
+    });
+
+    render(<Screen />);
+
+    expect(getCurrentPosition).toHaveBeenCalled();
+    await waitFor(() =>
+      expect(api.GET).toHaveBeenCalledWith("/api/weather", {
+        params: { query: { lat: 38.7, lon: -9.1 } },
+      }),
+    );
+    expect(await screen.findByText("Partly cloudy")).toBeInTheDocument();
+    expect(screen.getByText("Current weather for Current location")).toBeInTheDocument();
+  });
+
+  it("[AC-024] falls back to manual city search without showing an error when permission is declined", async () => {
+    mockApi();
+    const getCurrentPosition = vi.fn(
+      (_success: (position: unknown) => void, error: (err: unknown) => void) => {
+        error({ code: 1, message: "User denied Geolocation" });
+      },
+    );
+    Object.defineProperty(window.navigator, "geolocation", {
+      value: { getCurrentPosition },
+      configurable: true,
+    });
+
+    render(<Screen />);
+
+    expect(getCurrentPosition).toHaveBeenCalled();
+    expect(screen.getByLabelText("City name")).toBeInTheDocument();
+    expect(screen.queryByText(/could not/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Current weather for/)).not.toBeInTheDocument();
+
+    await searchFor("Lisbon");
+    expect(await screen.findByText("Lisbon")).toBeInTheDocument();
+  });
+
+  it("[AC-025] remains fully usable via manual city search when geolocation is unsupported", async () => {
+    mockApi();
+    delete (window.navigator as { geolocation?: unknown }).geolocation;
+
+    render(<Screen />);
+
+    expect(screen.getByLabelText("City name")).toBeInTheDocument();
+    expect(screen.queryByText(/could not/i)).not.toBeInTheDocument();
+
+    await searchFor("Lisbon");
+    expect(await screen.findByText("Lisbon")).toBeInTheDocument();
+  });
+});
+
+describe("Weather screen responsive layout", () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    vi.spyOn(window.navigator, "language", "get").mockReturnValue("en-GB");
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    delete (window.navigator as { geolocation?: unknown }).geolocation;
+  });
+
+  it("[AC-030] search, favorites and the unit toggle stay usable and tap-friendly at mobile widths", async () => {
+    mockApi();
+    render(<Screen />);
+    await searchFor("Lisbon");
+    const result = await screen.findByText("Lisbon");
+    await act(async () => {
+      fireEvent.click(result);
+    });
+    await screen.findByText("Partly cloudy");
+
+    // The search field and its submit button stack instead of being squeezed
+    // side by side, and remain full width / tap-sized on a narrow viewport.
+    const form = screen.getByLabelText("City name").closest("form");
+    expect(form).toHaveClass("flex-col");
+    const searchButton = screen.getByRole("button", { name: "Search" });
+    expect(searchButton.className).toMatch(/min-h-11/);
+    expect(searchButton.className).toMatch(/w-full/);
+
+    // Unit toggle and the favorite button are large enough to tap and wrap
+    // instead of overflowing the viewport.
+    const celsiusButton = screen.getByRole("button", { name: "°C" });
+    expect(celsiusButton.className).toMatch(/min-h-11/);
+    const favoriteButton = screen.getByTestId("favorite-btn");
+    expect(favoriteButton.className).toMatch(/min-h-11/);
+
+    // No element in the tree declares a fixed oversized width that would force
+    // the page to scroll horizontally on a mobile viewport.
+    expect(document.querySelector('[style*="width: 9999"]')).toBeNull();
+  });
+
+  it("[AC-030] the 24-hour forecast scrolls within its own row instead of widening the page", async () => {
+    mockApi();
+    render(<Screen />);
+    await searchFor("Lisbon");
+    const result = await screen.findByText("Lisbon");
+    await act(async () => {
+      fireEvent.click(result);
+    });
+
+    const hourlyLabel = await screen.findByText("00:00");
+    const hourlyList = hourlyLabel.closest("ul");
+    expect(hourlyList).toHaveClass("overflow-x-auto");
+  });
+
+  it("[AC-031] the page container widens to use the available space on desktop", async () => {
+    mockApi();
+    const { container } = render(<Screen />);
+    await searchFor("Lisbon");
+    await screen.findByText("Lisbon");
+
+    const root = container.firstElementChild as HTMLElement;
+    expect(root.className).toMatch(/max-w-xl/);
+    expect(root.className).toMatch(/lg:max-w-4xl/);
+  });
+
+  it("[AC-032] the 5-day forecast reflows its column count between mobile and desktop widths", async () => {
+    mockApi();
+    render(<Screen />);
+    await searchFor("Lisbon");
+    const result = await screen.findByText("Lisbon");
+    await act(async () => {
+      fireEvent.click(result);
+    });
+
+    const dayLabel = await screen.findByText("Mon");
+    const forecastList = dayLabel.closest("ul");
+    expect(forecastList).toHaveClass("grid-cols-3");
+    expect(forecastList).toHaveClass("sm:grid-cols-5");
+    // The same content stays present regardless of the breakpoint classes
+    // applying: nothing is hidden when the viewport size changes.
+    expect(screen.getByText("Tue")).toBeInTheDocument();
+    expect(screen.getByText("Fri")).toBeInTheDocument();
   });
 });
