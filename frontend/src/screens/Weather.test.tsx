@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { api } from "@/api/client";
 import Screen from "./Weather";
@@ -88,6 +88,13 @@ function mockApi({
 }
 
 describe("Weather screen", () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    // Deterministic default unit (°C) for tests that do not care about locale;
+    // the [AC-015] tests below override this to assert the locale-based default itself.
+    vi.spyOn(window.navigator, "language", "get").mockReturnValue("en-GB");
+  });
+
   afterEach(() => {
     vi.restoreAllMocks();
   });
@@ -392,5 +399,92 @@ describe("Weather screen", () => {
     expect(getSpy).toHaveBeenLastCalledWith("/api/forecast", {
       params: { query: { lat: 38.7, lon: -9.1 } },
     });
+  });
+
+  it("[AC-014] switching the unit toggle updates current, feels-like, 5-day and 24-hour temperatures immediately", async () => {
+    mockApi();
+
+    render(<Screen />);
+    await searchFor("Lisbon");
+    const result = await screen.findByText("Lisbon");
+    await act(async () => {
+      fireEvent.click(result);
+    });
+
+    expect(await screen.findByText("16°C")).toBeInTheDocument();
+    expect(screen.getByText("15°C")).toBeInTheDocument();
+    expect(screen.getByText("20°C")).toBeInTheDocument();
+    expect(screen.getByText("25°C")).toBeInTheDocument();
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "°F" }));
+    });
+
+    expect(screen.getByText("61°F")).toBeInTheDocument();
+    expect(screen.getByText("59°F")).toBeInTheDocument();
+    expect(screen.getByText("68°F")).toBeInTheDocument();
+    expect(screen.getByText("77°F")).toBeInTheDocument();
+    expect(screen.queryByText("16°C")).not.toBeInTheDocument();
+    expect(screen.queryByText("20°C")).not.toBeInTheDocument();
+    expect(screen.queryByText("25°C")).not.toBeInTheDocument();
+  });
+
+  it("[AC-015] defaults to Fahrenheit on first visit for a US browser locale", async () => {
+    vi.spyOn(window.navigator, "language", "get").mockReturnValue("en-US");
+    mockApi();
+
+    render(<Screen />);
+    await searchFor("Lisbon");
+    const result = await screen.findByText("Lisbon");
+    await act(async () => {
+      fireEvent.click(result);
+    });
+
+    expect(await screen.findByText("61°F")).toBeInTheDocument();
+  });
+
+  it("[AC-015] defaults to Celsius on first visit for a non-US browser locale", async () => {
+    vi.spyOn(window.navigator, "language", "get").mockReturnValue("fr-FR");
+    mockApi();
+
+    render(<Screen />);
+    await searchFor("Lisbon");
+    const result = await screen.findByText("Lisbon");
+    await act(async () => {
+      fireEvent.click(result);
+    });
+
+    expect(await screen.findByText("16°C")).toBeInTheDocument();
+  });
+
+  it("[AC-016] restores a previously chosen unit from browser-local storage when the app reloads", async () => {
+    window.localStorage.setItem("weather-app:unit-preference", "F");
+    mockApi();
+
+    render(<Screen />);
+    await searchFor("Lisbon");
+    const result = await screen.findByText("Lisbon");
+    await act(async () => {
+      fireEvent.click(result);
+    });
+
+    expect(await screen.findByText("61°F")).toBeInTheDocument();
+  });
+
+  it("[AC-016] persists the chosen unit to browser-local storage when the toggle is activated", async () => {
+    mockApi();
+
+    render(<Screen />);
+    await searchFor("Lisbon");
+    const result = await screen.findByText("Lisbon");
+    await act(async () => {
+      fireEvent.click(result);
+    });
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "°F" }));
+    });
+
+    expect(window.localStorage.getItem("weather-app:unit-preference")).toBe("F");
   });
 });
