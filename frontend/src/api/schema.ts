@@ -55,6 +55,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/weather": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Weather */
+        get: operations["weather_api_weather_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -134,6 +151,26 @@ export interface components {
             msg: string;
             /** Error Type */
             type: string;
+        };
+        /**
+         * WeatherResponse
+         * @description Current conditions for a pair of coordinates, in a base unit (Celsius, km/h).
+         */
+        WeatherResponse: {
+            /** City */
+            city: string;
+            /** Temperature */
+            temperature: number;
+            /** Feelslike */
+            feelsLike: number;
+            /** Humidity */
+            humidity: number;
+            /** Windspeed */
+            windSpeed: number;
+            /** Conditionicon */
+            conditionIcon: string;
+            /** Conditiondescription */
+            conditionDescription: string;
         };
     };
     responses: never;
@@ -234,6 +271,45 @@ export interface operations {
                 };
             };
             /** @description The geocoding service could not be reached. Try again shortly. */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    weather_api_weather_get: {
+        parameters: {
+            query: {
+                lat: number;
+                lon: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WeatherResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The weather service could not be reached. Try again shortly. */
             502: {
                 headers: {
                     [name: string]: unknown;

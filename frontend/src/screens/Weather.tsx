@@ -32,11 +32,67 @@ function locationKey(location: Location, index: number): string {
   return `${location.city}-${location.region ?? ""}-${location.country}-${index}`;
 }
 
+type Unit = "C" | "F";
+
+type CurrentWeather = {
+  city: string;
+  temperature: number;
+  feelsLike: number;
+  humidity: number;
+  windSpeed: number;
+  conditionIcon: string;
+  conditionDescription: string;
+};
+
+type WeatherState =
+  | { mode: "idle" }
+  | { mode: "loading" }
+  | { mode: "error" }
+  | { mode: "success"; data: CurrentWeather };
+
+function toFahrenheit(celsius: number): number {
+  return celsius * 1.8 + 32;
+}
+
+function formatTemp(celsius: number, unit: Unit): string {
+  const value = unit === "F" ? toFahrenheit(celsius) : celsius;
+  return `${Math.round(value)}°${unit}`;
+}
+
+function formatWind(kph: number, unit: Unit): string {
+  return unit === "F" ? `${Math.round(kph * 0.621371)} mph` : `${Math.round(kph)} km/h`;
+}
+
 // Weather: search for a city by name and view the current weather for the match you pick.
 export default function Screen() {
   const [query, setQuery] = React.useState("");
   const [search, setSearch] = React.useState<SearchState>({ mode: "idle" });
   const [selected, setSelected] = React.useState<Location | null>(null);
+  const [unit, setUnit] = React.useState<Unit>("C");
+  const [weather, setWeather] = React.useState<WeatherState>({ mode: "idle" });
+
+  const loadWeather = React.useCallback(async (location: Location) => {
+    setWeather({ mode: "loading" });
+    const { data, error } = await api.GET("/api/weather", {
+      params: { query: { lat: location.lat, lon: location.lon } },
+    });
+    if (error || !data || !("temperature" in data)) {
+      setWeather({ mode: "error" });
+      return;
+    }
+    setWeather({
+      mode: "success",
+      data: {
+        city: data.city,
+        temperature: data.temperature,
+        feelsLike: data.feelsLike,
+        humidity: data.humidity,
+        windSpeed: data.windSpeed,
+        conditionIcon: data.conditionIcon,
+        conditionDescription: data.conditionDescription,
+      },
+    });
+  }, []);
 
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -62,6 +118,7 @@ export default function Screen() {
   const choose = (location: Location) => {
     setSelected(location);
     setSearch({ mode: "idle" });
+    void loadWeather(location);
   };
 
   return (
@@ -129,6 +186,77 @@ export default function Screen() {
               {"Latitude " + selected.lat + ", longitude " + selected.lon}
             </CardDescription>
           </CardHeader>
+          <CardContent>
+            <div className="mb-4 flex items-center gap-2">
+              <span className="text-xs font-medium text-slate-500">Units</span>
+              <Button
+                type="button"
+                variant={unit === "C" ? "primary" : "secondary"}
+                size="sm"
+                onClick={() => setUnit("C")}
+              >
+                °C
+              </Button>
+              <Button
+                type="button"
+                variant={unit === "F" ? "primary" : "secondary"}
+                size="sm"
+                onClick={() => setUnit("F")}
+              >
+                °F
+              </Button>
+            </div>
+
+            {weather.mode === "loading" && (
+              <p className="text-sm text-slate-500">Loading current weather…</p>
+            )}
+
+            {weather.mode === "error" && (
+              <div className="flex flex-col items-start gap-2">
+                <p className="text-sm text-red-600">
+                  We could not load the current weather. Please try again.
+                </p>
+                <Button type="button" onClick={() => void loadWeather(selected)}>
+                  Retry
+                </Button>
+              </div>
+            )}
+
+            {weather.mode === "success" && (
+              <div className="flex items-start gap-4">
+                <img
+                  src={`https://openweathermap.org/img/wn/${weather.data.conditionIcon}@2x.png`}
+                  alt={weather.data.conditionDescription}
+                  width={48}
+                  height={48}
+                />
+                <dl className="grid grid-cols-2 gap-x-6 gap-y-1 text-sm">
+                  <dt className="text-slate-500">City</dt>
+                  <dd className="font-medium text-slate-900">{weather.data.city}</dd>
+                  <dt className="text-slate-500">Temperature</dt>
+                  <dd className="font-medium text-slate-900">
+                    {formatTemp(weather.data.temperature, unit)}
+                  </dd>
+                  <dt className="text-slate-500">Feels like</dt>
+                  <dd className="font-medium text-slate-900">
+                    {formatTemp(weather.data.feelsLike, unit)}
+                  </dd>
+                  <dt className="text-slate-500">Humidity</dt>
+                  <dd className="font-medium text-slate-900">
+                    {Math.round(weather.data.humidity)}%
+                  </dd>
+                  <dt className="text-slate-500">Wind</dt>
+                  <dd className="font-medium text-slate-900">
+                    {formatWind(weather.data.windSpeed, unit)}
+                  </dd>
+                  <dt className="text-slate-500">Conditions</dt>
+                  <dd className="font-medium text-slate-900">
+                    {weather.data.conditionDescription}
+                  </dd>
+                </dl>
+              </div>
+            )}
+          </CardContent>
         </Card>
       )}
     </div>

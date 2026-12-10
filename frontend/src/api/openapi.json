@@ -122,6 +122,60 @@
         }
       }
     },
+    "/api/weather": {
+      "get": {
+        "tags": [
+          "Weather"
+        ],
+        "summary": "Weather",
+        "operationId": "weather_api_weather_get",
+        "parameters": [
+          {
+            "name": "lat",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "title": "Lat"
+            }
+          },
+          {
+            "name": "lon",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "title": "Lon"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeatherResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The weather service could not be reached. Try again shortly."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/health": {
       "get": {
         "summary": "Health",
@@ -300,6 +354,50 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "WeatherResponse": {
+        "properties": {
+          "city": {
+            "type": "string",
+            "title": "City"
+          },
+          "temperature": {
+            "type": "number",
+            "title": "Temperature"
+          },
+          "feelsLike": {
+            "type": "number",
+            "title": "Feelslike"
+          },
+          "humidity": {
+            "type": "number",
+            "title": "Humidity"
+          },
+          "windSpeed": {
+            "type": "number",
+            "title": "Windspeed"
+          },
+          "conditionIcon": {
+            "type": "string",
+            "title": "Conditionicon"
+          },
+          "conditionDescription": {
+            "type": "string",
+            "title": "Conditiondescription"
+          }
+        },
+        "type": "object",
+        "required": [
+          "city",
+          "temperature",
+          "feelsLike",
+          "humidity",
+          "windSpeed",
+          "conditionIcon",
+          "conditionDescription"
+        ],
+        "title": "WeatherResponse",
+        "description": "Current conditions for a pair of coordinates, in a base unit (Celsius, km/h)."
       }
     },
     "securitySchemes": {

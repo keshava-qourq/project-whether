@@ -16,3 +16,9 @@ GEOCODE_PROVIDER_ERROR = (
     status.HTTP_502_BAD_GATEWAY,
     "The geocoding service could not be reached. Try again shortly.",
 )
+
+# Weather endpoint (GET /api/weather)
+WEATHER_PROVIDER_ERROR = (
+    status.HTTP_502_BAD_GATEWAY,
+    "The weather service could not be reached. Try again shortly.",
+)

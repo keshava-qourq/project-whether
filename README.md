@@ -43,3 +43,12 @@ Resolves a typed city name (at least two non-whitespace characters) to a list of
 matching locations via OpenWeatherMap's geocoding service. Set
 `OPENWEATHERMAP_API_KEY` (see `.env.example`) for this endpoint to reach the
 provider.
+
+### Current weather (GET /api/weather)
+
+Returns current conditions (temperature, feels-like, humidity, wind, condition
+icon code and English description) for a pair of coordinates (`lat`, `lon`),
+in a base unit (Celsius, km/h) for client-side conversion. Set
+`OPENWEATHERMAP_API_KEY` (see `.env.example`) for this endpoint to reach the
+provider; when it is missing, unreachable, or times out, the endpoint returns
+a 502 with a clear error message instead of blank or partial data.

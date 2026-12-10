@@ -44,3 +44,15 @@ class GeocodeLocation(ApiModel):
 
 class GeocodeResponse(ApiModel):
     locations: list[GeocodeLocation]
+
+
+class WeatherResponse(ApiModel):
+    """Current conditions for a pair of coordinates, in a base unit (Celsius, km/h)."""
+
+    city: str
+    temperature: float
+    feels_like: float
+    humidity: float
+    wind_speed: float
+    condition_icon: str
+    condition_description: str
